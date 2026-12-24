@@ -1,5 +1,6 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:subs_list/app/app_destinations.dart';
 
 class AppShell extends StatelessWidget {
   const AppShell({required this.navigationShell, super.key});
@@ -7,42 +8,6 @@ class AppShell extends StatelessWidget {
   final StatefulNavigationShell navigationShell;
 
   static const _wideLayoutBreakpoint = 600.0;
-
-  static const _railDestinations = <NavigationRailDestination>[
-    NavigationRailDestination(
-      icon: Icon(Icons.home_outlined),
-      selectedIcon: Icon(Icons.home),
-      label: Text('Home'),
-    ),
-    NavigationRailDestination(
-      icon: Icon(Icons.subscriptions_outlined),
-      selectedIcon: Icon(Icons.subscriptions),
-      label: Text('Subscriptions'),
-    ),
-    NavigationRailDestination(
-      icon: Icon(Icons.settings_outlined),
-      selectedIcon: Icon(Icons.settings),
-      label: Text('Settings'),
-    ),
-  ];
-
-  static const _barDestinations = <NavigationDestination>[
-    NavigationDestination(
-      icon: Icon(Icons.home_outlined),
-      selectedIcon: Icon(Icons.home),
-      label: 'Home',
-    ),
-    NavigationDestination(
-      icon: Icon(Icons.subscriptions_outlined),
-      selectedIcon: Icon(Icons.subscriptions),
-      label: 'Subscriptions',
-    ),
-    NavigationDestination(
-      icon: Icon(Icons.settings_outlined),
-      selectedIcon: Icon(Icons.settings),
-      label: 'Settings',
-    ),
-  ];
 
   @override
   Widget build(BuildContext context) {
@@ -53,11 +18,21 @@ class AppShell extends StatelessWidget {
       return Scaffold(
         body: Row(
           children: [
-            NavigationRail(
-              selectedIndex: navigationShell.currentIndex,
-              onDestinationSelected: _goToBranch,
-              labelType: NavigationRailLabelType.all,
-              destinations: _railDestinations,
+            SafeArea(
+              right: false,
+              child: NavigationRail(
+                selectedIndex: navigationShell.currentIndex,
+                onDestinationSelected: _goToBranch,
+                labelType: NavigationRailLabelType.all,
+                destinations: [
+                  for (final destination in appDestinations)
+                    NavigationRailDestination(
+                      icon: Icon(destination.icon),
+                      selectedIcon: Icon(destination.selectedIcon),
+                      label: Text(destination.label),
+                    ),
+                ],
+              ),
             ),
             const VerticalDivider(width: 1),
             Expanded(child: _ContentFrame(child: navigationShell)),
@@ -71,7 +46,14 @@ class AppShell extends StatelessWidget {
       bottomNavigationBar: NavigationBar(
         selectedIndex: navigationShell.currentIndex,
         onDestinationSelected: _goToBranch,
-        destinations: _barDestinations,
+        destinations: [
+          for (final destination in appDestinations)
+            NavigationDestination(
+              icon: Icon(destination.icon),
+              selectedIcon: Icon(destination.selectedIcon),
+              label: destination.label,
+            ),
+        ],
       ),
     );
   }
@@ -98,7 +80,7 @@ class _ContentFrame extends StatelessWidget {
         alignment: Alignment.topCenter,
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 960),
-          child: child,
+          child: SizedBox(width: double.infinity, child: child),
         ),
       ),
     );

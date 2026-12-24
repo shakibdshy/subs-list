@@ -1,9 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:subs_list/app/app_destinations.dart';
 import 'package:subs_list/app/app_shell.dart';
-import 'package:subs_list/features/dashboard/presentation/home_screen.dart';
-import 'package:subs_list/features/settings/presentation/settings_screen.dart';
-import 'package:subs_list/features/subscriptions/presentation/subscriptions_screen.dart';
 
 final appRouterProvider = Provider<GoRouter>((ref) {
   final router = createAppRouter();
@@ -20,30 +18,15 @@ GoRouter createAppRouter() {
           return AppShell(navigationShell: navigationShell);
         },
         branches: [
-          StatefulShellBranch(
-            routes: [
-              GoRoute(
-                path: '/',
-                builder: (context, state) => const HomeScreen(),
-              ),
-            ],
-          ),
-          StatefulShellBranch(
-            routes: [
-              GoRoute(
-                path: '/subscriptions',
-                builder: (context, state) => const SubscriptionsScreen(),
-              ),
-            ],
-          ),
-          StatefulShellBranch(
-            routes: [
-              GoRoute(
-                path: '/settings',
-                builder: (context, state) => const SettingsScreen(),
-              ),
-            ],
-          ),
+          for (final destination in appDestinations)
+            StatefulShellBranch(
+              routes: [
+                GoRoute(
+                  path: destination.path,
+                  builder: destination.builder,
+                ),
+              ],
+            ),
         ],
       ),
     ],
