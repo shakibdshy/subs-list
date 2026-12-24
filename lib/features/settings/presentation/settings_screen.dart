@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:subs_list/core/widgets/load_error_view.dart';
 import 'package:subs_list/features/settings/domain/app_settings.dart';
 import 'package:subs_list/features/settings/domain/currency.dart';
 import 'package:subs_list/features/settings/domain/theme_preference.dart';
@@ -16,19 +17,8 @@ class SettingsScreen extends ConsumerWidget {
     return settingsAsync.when(
       loading: () => const Center(child: CircularProgressIndicator()),
       error: (error, stackTrace) => Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Text("Subs List couldn't load your settings."),
-              const SizedBox(height: 12),
-              FilledButton(
-                onPressed: () => ref.invalidate(appSettingsProvider),
-                child: const Text('Retry'),
-              ),
-            ],
-          ),
+        child: LoadErrorView(
+          onRetry: () => ref.invalidate(appSettingsProvider),
         ),
       ),
       data: (settings) => _SettingsView(settings: settings),
@@ -102,7 +92,7 @@ class _SettingsView extends ConsumerWidget {
               ListTile(
                 key: const Key('settings-base-currency'),
                 title: const Text('Base Currency'),
-                subtitle: Text('${currency.code} · ${currency.name}'),
+                subtitle: Text(currency.displayLabel),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => _changeBaseCurrency(context, ref),
               ),
@@ -284,6 +274,7 @@ class _AboutSection extends StatelessWidget {
 }
 
 String _daysLabel(int days) {
+  if (days == 0) return 'On the renewal day';
   return days == 1 ? '1 day before renewal' : '$days days before renewal';
 }
 

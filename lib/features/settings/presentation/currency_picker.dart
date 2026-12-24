@@ -77,7 +77,7 @@ class _CurrencyPickerSheetState extends State<_CurrencyPickerSheet> {
 
                         return ListTile(
                           key: Key('currency-option-${currency.code}'),
-                          title: Text('${currency.code} · ${currency.name}'),
+                          title: Text(currency.displayLabel),
                           subtitle: Text(currency.symbol),
                           trailing: isSelected
                               ? const Icon(Icons.check)

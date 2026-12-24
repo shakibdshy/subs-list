@@ -69,7 +69,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text('${currency.code} · ${currency.name}'),
+                              Text(currency.displayLabel),
                               const SizedBox(height: 2),
                               Text(
                                 currency.symbol,

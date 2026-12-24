@@ -15,6 +15,12 @@ final appDatabaseProvider = Provider<AppDatabase>((ref) {
       web: DriftWebOptions(
         sqlite3Wasm: Uri.parse('sqlite3.wasm'),
         driftWorker: Uri.parse('drift_worker.js'),
+        onResult: (result) {
+          if (result.chosenImplementation ==
+              WasmStorageImplementation.inMemory) {
+            throw StateError('Persistent browser storage is unavailable.');
+          }
+        },
       ),
     ),
   );

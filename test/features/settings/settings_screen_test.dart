@@ -94,6 +94,21 @@ void main() {
     expect(saved.defaultReminderDays, 12);
   });
 
+  testWidgets('describes a zero-day Reminder Lead Time as the renewal day', (
+    tester,
+  ) async {
+    setTestViewport(tester, const Size(390, 844));
+    final app = await createTestApp(
+      settings: AppSettings.defaults(
+        baseCurrencyCode: 'USD',
+        onboardingComplete: true,
+      ).copyWith(defaultReminderDays: 0),
+    );
+    await _openSettings(tester, app);
+
+    expect(find.text('On the renewal day'), findsOneWidget);
+  });
+
   testWidgets('shows privacy and about content', (tester) async {
     setTestViewport(tester, const Size(390, 844));
     final app = await createTestApp(
