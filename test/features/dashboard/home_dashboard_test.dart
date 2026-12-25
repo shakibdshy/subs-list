@@ -235,7 +235,7 @@ void main() {
     expect(find.byKey(const Key('home-next-renewal-due-soon')), findsNothing);
 
     clock = DateTime(2026, 12, 27, 12);
-    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await tester.pumpAndSettle();
 

@@ -31,6 +31,12 @@ class Rational {
     return Rational(numerator, denominator * divisor);
   }
 
+  int compareTo(Rational other) {
+    return (numerator * other.denominator).compareTo(
+      other.numerator * denominator,
+    );
+  }
+
   int roundToInt() {
     final isNegative = numerator.isNegative;
     final absolute = numerator.abs();

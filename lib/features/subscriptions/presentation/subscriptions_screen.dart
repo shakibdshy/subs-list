@@ -6,14 +6,43 @@ import 'package:subs_list/core/widgets/load_error_view.dart';
 import 'package:subs_list/features/settings/domain/currency.dart';
 import 'package:subs_list/features/settings/presentation/settings_providers.dart';
 import 'package:subs_list/features/subscriptions/domain/subscription.dart';
+import 'package:subs_list/features/subscriptions/domain/subscription_status.dart';
 import 'package:subs_list/features/subscriptions/domain/subscription_totals.dart';
+import 'package:subs_list/features/subscriptions/domain/subscription_validation.dart';
 import 'package:subs_list/features/subscriptions/presentation/subscriptions_providers.dart';
 
-class SubscriptionsScreen extends ConsumerWidget {
+enum _SubscriptionSort { nextRenewalDate, name, monthlyEquivalent }
+
+extension on _SubscriptionSort {
+  String get label => switch (this) {
+    _SubscriptionSort.nextRenewalDate => 'Next Renewal Date',
+    _SubscriptionSort.name => 'Name',
+    _SubscriptionSort.monthlyEquivalent => 'Monthly Equivalent',
+  };
+}
+
+class SubscriptionsScreen extends ConsumerStatefulWidget {
   const SubscriptionsScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<SubscriptionsScreen> createState() =>
+      _SubscriptionsScreenState();
+}
+
+class _SubscriptionsScreenState extends ConsumerState<SubscriptionsScreen> {
+  final _searchController = TextEditingController();
+  SubscriptionStatus? _statusFilter;
+  String? _categoryFilter;
+  _SubscriptionSort _sort = _SubscriptionSort.nextRenewalDate;
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final subscriptionsAsync = ref.watch(subscriptionsProvider);
     final currency = ref.watch(baseCurrencyProvider);
     final localeName = ref.watch(deviceLocaleNameProvider);
@@ -32,6 +61,30 @@ class SubscriptionsScreen extends ConsumerWidget {
             return const _EmptySubscriptions();
           }
 
+          final categoryOptions = groupCategoryLabels(subscriptions).entries
+              .toList()
+            ..sort(
+              (left, right) =>
+                  left.value.toLowerCase().compareTo(right.value.toLowerCase()),
+            );
+          final selectedCategory =
+              _categoryFilter != null &&
+                  categoryOptions.any(
+                    (entry) => entry.key == _categoryFilter,
+                  )
+              ? _categoryFilter
+              : null;
+
+          final filtered = subscriptions
+              .where(
+                (subscription) => _matchesFilters(
+                  subscription,
+                  selectedCategory: selectedCategory,
+                ),
+              )
+              .toList()
+            ..sort(_compareSubscriptions);
+
           return ListView(
             padding: const EdgeInsets.fromLTRB(24, 24, 24, 112),
             children: [
@@ -40,12 +93,103 @@ class SubscriptionsScreen extends ConsumerWidget {
                 style: Theme.of(context).textTheme.headlineMedium,
               ),
               const SizedBox(height: 16),
-              for (final subscription in subscriptions)
-                _SubscriptionRow(
-                  subscription: subscription,
-                  currency: currency,
-                  localeName: localeName,
+              TextField(
+                key: const Key('subscriptions-search'),
+                controller: _searchController,
+                onChanged: (_) => setState(() {}),
+                decoration: const InputDecoration(
+                  prefixIcon: Icon(Icons.search),
+                  hintText: 'Search Subscriptions',
+                  border: OutlineInputBorder(),
                 ),
+              ),
+              const SizedBox(height: 12),
+              Column(
+                children: [
+                  _FilterBox(
+                    label: 'Status',
+                    child: DropdownButtonHideUnderline(
+                      child: DropdownButton<SubscriptionStatus?>(
+                        key: const Key('subscriptions-status-filter'),
+                        value: _statusFilter,
+                        isDense: true,
+                        isExpanded: true,
+                        items: [
+                          const DropdownMenuItem<SubscriptionStatus?>(
+                            value: null,
+                            child: Text('All'),
+                          ),
+                          for (final status in SubscriptionStatus.values)
+                            DropdownMenuItem<SubscriptionStatus?>(
+                              value: status,
+                              child: Text(status.label),
+                            ),
+                        ],
+                        onChanged: (value) =>
+                            setState(() => _statusFilter = value),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  _FilterBox(
+                    label: 'Category',
+                    child: DropdownButtonHideUnderline(
+                      child: DropdownButton<String?>(
+                        key: const Key('subscriptions-category-filter'),
+                        value: selectedCategory,
+                        isDense: true,
+                        isExpanded: true,
+                        items: [
+                          const DropdownMenuItem<String?>(
+                            value: null,
+                            child: Text('All'),
+                          ),
+                          for (final option in categoryOptions)
+                            DropdownMenuItem<String?>(
+                              value: option.key,
+                              child: Text(option.value),
+                            ),
+                        ],
+                        onChanged: (value) =>
+                            setState(() => _categoryFilter = value),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  _FilterBox(
+                    label: 'Sort',
+                    child: DropdownButtonHideUnderline(
+                      child: DropdownButton<_SubscriptionSort>(
+                        key: const Key('subscriptions-sort'),
+                        value: _sort,
+                        isDense: true,
+                        isExpanded: true,
+                        items: [
+                          for (final sort in _SubscriptionSort.values)
+                            DropdownMenuItem(
+                              value: sort,
+                              child: Text(sort.label),
+                            ),
+                        ],
+                        onChanged: (value) {
+                          if (value == null) return;
+                          setState(() => _sort = value);
+                        },
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              if (filtered.isEmpty)
+                _NoResults(onClearFilters: _clearFilters)
+              else
+                for (final subscription in filtered)
+                  _SubscriptionRow(
+                    subscription: subscription,
+                    currency: currency,
+                    localeName: localeName,
+                  ),
             ],
           );
         },
@@ -55,6 +199,127 @@ class SubscriptionsScreen extends ConsumerWidget {
         onPressed: () => context.push('/subscriptions/new'),
         icon: const Icon(Icons.add),
         label: const Text('Add Subscription'),
+      ),
+    );
+  }
+
+  bool _matchesFilters(
+    Subscription subscription, {
+    required String? selectedCategory,
+  }) {
+    if (_statusFilter != null && subscription.status != _statusFilter) {
+      return false;
+    }
+    if (selectedCategory != null &&
+        categoryComparisonKey(subscription.category) != selectedCategory) {
+      return false;
+    }
+
+    final query = _searchController.text.trim().toLowerCase();
+    if (query.isEmpty) return true;
+
+    return subscription.name.toLowerCase().contains(query) ||
+        (subscription.category ?? '').toLowerCase().contains(query) ||
+        (subscription.notes ?? '').toLowerCase().contains(query);
+  }
+
+  int _compareSubscriptions(Subscription left, Subscription right) {
+    switch (_sort) {
+      case _SubscriptionSort.nextRenewalDate:
+        final leftDate = left.nextRenewalDate;
+        final rightDate = right.nextRenewalDate;
+        if (leftDate == null && rightDate != null) return 1;
+        if (leftDate != null && rightDate == null) return -1;
+        if (leftDate != null && rightDate != null) {
+          final byDate = leftDate.compareTo(rightDate);
+          if (byDate != 0) return byDate;
+        }
+        return _compareNames(left, right);
+      case _SubscriptionSort.name:
+        return _compareNames(left, right);
+      case _SubscriptionSort.monthlyEquivalent:
+        final byValue = SubscriptionTotals.monthlyEquivalent(
+          right,
+        ).compareTo(SubscriptionTotals.monthlyEquivalent(left));
+        if (byValue != 0) return byValue;
+        return _compareNames(left, right);
+    }
+  }
+
+  int _compareNames(Subscription left, Subscription right) {
+    return left.name.toLowerCase().compareTo(right.name.toLowerCase());
+  }
+
+  void _clearFilters() {
+    _searchController.clear();
+    setState(() {
+      _statusFilter = null;
+      _categoryFilter = null;
+    });
+  }
+}
+
+class _FilterBox extends StatelessWidget {
+  const _FilterBox({required this.label, required this.child});
+
+  final String label;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+      decoration: BoxDecoration(
+        border: Border.all(color: theme.colorScheme.outlineVariant),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 78,
+            child: Text('$label:', style: theme.textTheme.labelMedium),
+          ),
+          Expanded(child: child),
+        ],
+      ),
+    );
+  }
+}
+
+class _NoResults extends StatelessWidget {
+  const _NoResults({required this.onClearFilters});
+
+  final VoidCallback onClearFilters;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 32),
+      child: Column(
+        key: const Key('subscriptions-no-results'),
+        children: [
+          Icon(
+            Icons.search_off,
+            size: 40,
+            color: theme.colorScheme.primary,
+          ),
+          const SizedBox(height: 12),
+          Text(
+            'No Subscriptions match your search or filters.',
+            style: theme.textTheme.bodyLarge,
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: 8),
+          TextButton(
+            key: const Key('subscriptions-clear-filters'),
+            onPressed: onClearFilters,
+            child: const Text('Clear filters'),
+          ),
+        ],
       ),
     );
   }

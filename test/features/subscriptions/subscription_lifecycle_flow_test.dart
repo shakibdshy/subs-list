@@ -226,7 +226,7 @@ void main() {
     expect(find.textContaining('Dec 31'), findsOneWidget);
 
     clock = DateTime(2027, 2, 10, 12);
-    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await tester.pumpAndSettle();
 
