@@ -211,6 +211,39 @@ void main() {
       findsOneWidget,
     );
   });
+
+  testWidgets('refreshes Due Soon when the app resumes into the lead window', (
+    tester,
+  ) async {
+    setTestViewport(tester, const Size(390, 844));
+    var clock = DateTime(2026, 12, 24, 12);
+    final app = await createTestApp(
+      settings: AppSettings.defaults(
+        baseCurrencyCode: 'USD',
+        onboardingComplete: true,
+      ),
+      now: () => clock,
+    );
+    await _seed(
+      app,
+      name: 'Soon',
+      nextRenewalDate: DateTime(2026, 12, 30),
+      reminderDaysBefore: 3,
+    );
+
+    await pumpTestApp(tester, app);
+    expect(find.byKey(const Key('home-next-renewal-due-soon')), findsNothing);
+
+    clock = DateTime(2026, 12, 27, 12);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+
+    expect(
+      find.byKey(const Key('home-next-renewal-due-soon')),
+      findsOneWidget,
+    );
+  });
 }
 
 Future<Subscription> _seed(

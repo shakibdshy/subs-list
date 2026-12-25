@@ -5,10 +5,7 @@ import 'package:subs_list/features/subscriptions/domain/subscription_status.dart
 
 abstract final class SubscriptionTotals {
   static Rational monthlyEquivalent(Subscription subscription) {
-    return _monthlyEquivalent(
-      subscription.priceMinor,
-      subscription.billingCycle,
-    );
+    return yearlyEquivalent(subscription).divide(BigInt.from(12));
   }
 
   static Rational yearlyEquivalent(Subscription subscription) {
@@ -27,42 +24,23 @@ abstract final class SubscriptionTotals {
   }
 
   static int monthlyTotalMinor(Iterable<Subscription> subscriptions) {
-    var total = Rational.fromInt(0);
-    for (final subscription in subscriptions) {
-      if (subscription.status != SubscriptionStatus.active) continue;
-      total = total + monthlyEquivalent(subscription);
-    }
-    return total.roundToInt();
+    return _totalMinor(subscriptions, monthlyEquivalent);
   }
 
   static int yearlyTotalMinor(Iterable<Subscription> subscriptions) {
+    return _totalMinor(subscriptions, yearlyEquivalent);
+  }
+
+  static int _totalMinor(
+    Iterable<Subscription> subscriptions,
+    Rational Function(Subscription subscription) equivalent,
+  ) {
     var total = Rational.fromInt(0);
     for (final subscription in subscriptions) {
       if (subscription.status != SubscriptionStatus.active) continue;
-      total = total + yearlyEquivalent(subscription);
+      total = total + equivalent(subscription);
     }
     return total.roundToInt();
-  }
-
-  static Rational _monthlyEquivalent(int priceMinor, BillingCycle cycle) {
-    final price = BigInt.from(priceMinor);
-    final count = BigInt.from(cycle.count);
-
-    return switch (cycle.unit) {
-      BillingCycleUnit.day => Rational(
-        price * BigInt.from(1461),
-        BigInt.from(48) * count,
-      ),
-      BillingCycleUnit.week => Rational(
-        price * BigInt.from(52),
-        BigInt.from(12) * count,
-      ),
-      BillingCycleUnit.month => Rational(price, count),
-      BillingCycleUnit.year => Rational(
-        price,
-        BigInt.from(12) * count,
-      ),
-    };
   }
 
   static Rational _yearlyEquivalent(int priceMinor, BillingCycle cycle) {

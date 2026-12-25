@@ -46,6 +46,10 @@ class _SubscriptionLifecycleHostState
           .normalizeSchedules(today: dateOnly(now));
     } catch (_) {
       // Normalization failure must not block using the app.
+    } finally {
+      if (mounted) {
+        ref.invalidate(currentDateProvider);
+      }
     }
   }
 

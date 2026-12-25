@@ -71,6 +71,7 @@ void main() {
       expect(find.textContaining('Active'), findsOneWidget);
       expect(find.textContaining('Monthly Equivalent'), findsOneWidget);
       expect(find.textContaining('Yearly Equivalent'), findsOneWidget);
+      expect(find.text(r'$191.88'), findsOneWidget);
     },
   );
 

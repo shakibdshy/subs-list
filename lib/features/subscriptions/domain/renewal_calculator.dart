@@ -20,6 +20,7 @@ abstract final class RenewalCalculator {
     required Subscription subscription,
     required DateTime today,
   }) {
+    if (subscription.status != SubscriptionStatus.active) return false;
     if (!subscription.reminderEnabled) return false;
     final next = subscription.nextRenewalDate;
     if (next == null) return false;

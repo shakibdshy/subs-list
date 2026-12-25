@@ -135,7 +135,7 @@ class _SubscriptionRow extends StatelessWidget {
               Text(subscription.category!, style: theme.textTheme.bodySmall),
             Text('$price · ${subscription.billingCycle.label}'),
             Text('Monthly Equivalent: $monthlyEquivalent'),
-            Text('Next renewal: $nextRenewal'),
+            Text('Next Renewal Date: $nextRenewal'),
           ],
         ),
         trailing: Chip(

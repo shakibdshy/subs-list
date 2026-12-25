@@ -27,6 +27,10 @@ class Rational {
     );
   }
 
+  Rational divide(BigInt divisor) {
+    return Rational(numerator, denominator * divisor);
+  }
+
   int roundToInt() {
     final isNegative = numerator.isNegative;
     final absolute = numerator.abs();

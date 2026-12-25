@@ -1,7 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:subs_list/core/formatting/calendar_date.dart';
 import 'package:subs_list/core/formatting/money_formatter.dart';
 import 'package:subs_list/core/time/clock_providers.dart';
 import 'package:subs_list/core/widgets/load_error_view.dart';
@@ -21,7 +20,7 @@ class HomeScreen extends ConsumerWidget {
     final subscriptionsAsync = ref.watch(subscriptionsProvider);
     final currency = ref.watch(baseCurrencyProvider);
     final localeName = ref.watch(deviceLocaleNameProvider);
-    final today = dateOnly(ref.read(nowProvider)());
+    final today = ref.watch(currentDateProvider);
 
     return Scaffold(
       key: const Key('home-screen'),
@@ -63,9 +62,11 @@ class _HomeContent extends StatelessWidget {
     }
 
     final active = subscriptions
-        .where((subscription) => subscription.status == SubscriptionStatus.active)
-        .toList()
-      ..sort(_byNextRenewal);
+        .where(
+          (subscription) =>
+              subscription.status == SubscriptionStatus.active,
+        )
+        .toList();
     final monthlyTotal = SubscriptionTotals.monthlyTotalMinor(subscriptions);
     final yearlyTotal = SubscriptionTotals.yearlyTotalMinor(subscriptions);
 
@@ -108,13 +109,12 @@ class _HomeContent extends StatelessWidget {
             onViewSubscriptions: () => context.go('/subscriptions'),
           )
         else ...[
-          if (active.isNotEmpty)
-            _NextRenewalCard(
-              subscription: active.first,
-              currency: currency,
-              localeName: localeName,
-              today: today,
-            ),
+          _NextRenewalCard(
+            subscription: active.first,
+            currency: currency,
+            localeName: localeName,
+            today: today,
+          ),
           const SizedBox(height: 24),
           Text(
             'Upcoming Renewals',
@@ -146,18 +146,6 @@ class _HomeContent extends StatelessWidget {
         ],
       ],
     );
-  }
-
-  int _byNextRenewal(Subscription left, Subscription right) {
-    final leftDate = left.nextRenewalDate;
-    final rightDate = right.nextRenewalDate;
-    if (leftDate == null && rightDate != null) return 1;
-    if (leftDate != null && rightDate == null) return -1;
-    if (leftDate != null && rightDate != null) {
-      final byDate = leftDate.compareTo(rightDate);
-      if (byDate != 0) return byDate;
-    }
-    return left.name.toLowerCase().compareTo(right.name.toLowerCase());
   }
 }
 
@@ -297,11 +285,12 @@ class _NextRenewalCard extends StatelessWidget {
       subscription: subscription,
       today: today,
     );
-    final nextDate = subscription.nextRenewalDate == null
-        ? '—'
-        : MaterialLocalizations.of(
-            context,
-          ).formatMediumDate(subscription.nextRenewalDate!);
+    final nextDate = _nextRenewalDateLabel(context, subscription);
+    final monthlyEquivalent = _monthlyEquivalentLabel(
+      subscription,
+      currency,
+      localeName,
+    );
 
     return Card(
       key: const Key('home-next-renewal'),
@@ -311,7 +300,7 @@ class _NextRenewalCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Next Renewal',
+              'Next Renewal Date',
               style: theme.textTheme.labelLarge?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
@@ -338,13 +327,7 @@ class _NextRenewalCard extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             Text(
-              '${formatMoney(
-                minorUnits: SubscriptionTotals.monthlyEquivalentMinor(
-                  subscription,
-                ),
-                currency: currency,
-                localeName: localeName,
-              )} / month',
+              '$monthlyEquivalent / month',
               style: theme.textTheme.bodyLarge,
             ),
           ],
@@ -374,22 +357,17 @@ class _UpcomingSubscriptionCard extends StatelessWidget {
       subscription: subscription,
       today: today,
     );
-    final nextDate = subscription.nextRenewalDate == null
-        ? '—'
-        : MaterialLocalizations.of(
-            context,
-          ).formatMediumDate(subscription.nextRenewalDate!);
+    final nextDate = _nextRenewalDateLabel(context, subscription);
+    final monthlyEquivalent = _monthlyEquivalentLabel(
+      subscription,
+      currency,
+      localeName,
+    );
 
     return Card(
       child: ListTile(
         title: Text(subscription.name),
-        subtitle: Text(
-          '$nextDate · ${formatMoney(
-            minorUnits: SubscriptionTotals.monthlyEquivalentMinor(subscription),
-            currency: currency,
-            localeName: localeName,
-          )} / month',
-        ),
+        subtitle: Text('$nextDate · $monthlyEquivalent / month'),
         trailing: dueSoon ? const _DueSoonBadge() : null,
         onTap: () => context.push('/subscriptions/${subscription.id}'),
       ),
@@ -411,4 +389,25 @@ class _DueSoonBadge extends StatelessWidget {
       side: BorderSide.none,
     );
   }
+}
+
+String _nextRenewalDateLabel(
+  BuildContext context,
+  Subscription subscription,
+) {
+  final nextRenewalDate = subscription.nextRenewalDate;
+  if (nextRenewalDate == null) return '—';
+  return MaterialLocalizations.of(context).formatMediumDate(nextRenewalDate);
+}
+
+String _monthlyEquivalentLabel(
+  Subscription subscription,
+  Currency currency,
+  String localeName,
+) {
+  return formatMoney(
+    minorUnits: SubscriptionTotals.monthlyEquivalentMinor(subscription),
+    currency: currency,
+    localeName: localeName,
+  );
 }

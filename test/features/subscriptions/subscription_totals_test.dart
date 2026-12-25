@@ -105,6 +105,36 @@ void main() {
       expect(SubscriptionTotals.monthlyEquivalentMinor(second), 4);
       expect(SubscriptionTotals.monthlyTotalMinor([first, second]), 9);
     });
+
+    test('mixes fractional cycles and rounds yearly totals before display', () {
+      const tenDays = BillingCycle(count: 10, unit: BillingCycleUnit.day);
+      final dayCycle = _sub(id: 'day', priceMinor: 1, cycle: tenDays);
+      final weeklyOne = _sub(
+        id: 'week-one',
+        priceMinor: 1,
+        cycle: BillingCycle.weekly,
+      );
+      final weeklyTwo = _sub(
+        id: 'week-two',
+        priceMinor: 1,
+        cycle: BillingCycle.weekly,
+      );
+
+      expect(SubscriptionTotals.monthlyEquivalentMinor(dayCycle), 3);
+      expect(SubscriptionTotals.monthlyTotalMinor([
+        dayCycle,
+        weeklyOne,
+        weeklyTwo,
+      ]), 12);
+
+      final yearlyOne = _sub(id: 'year-one', priceMinor: 1, cycle: tenDays);
+      final yearlyTwo = _sub(id: 'year-two', priceMinor: 1, cycle: tenDays);
+      expect(SubscriptionTotals.yearlyEquivalentMinor(yearlyOne), 37);
+      expect(
+        SubscriptionTotals.yearlyTotalMinor([yearlyOne, yearlyTwo]),
+        73,
+      );
+    });
   });
 
   group('Due Soon', () {
@@ -152,6 +182,16 @@ void main() {
     });
 
     test('respects disabled reminders, zero lead time, and missing dates', () {
+      expect(
+        RenewalCalculator.isDueSoon(
+          subscription: _sub(
+            nextRenewalDate: DateTime(2026, 12, 31),
+            status: SubscriptionStatus.paused,
+          ),
+          today: DateTime(2026, 12, 31),
+        ),
+        isFalse,
+      );
       expect(
         RenewalCalculator.isDueSoon(
           subscription: _sub(
