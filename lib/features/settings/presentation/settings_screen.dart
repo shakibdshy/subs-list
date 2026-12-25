@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:subs_list/core/widgets/load_error_view.dart';
 import 'package:subs_list/features/settings/domain/app_settings.dart';
 import 'package:subs_list/features/settings/domain/currency.dart';
+import 'package:subs_list/features/settings/domain/reminder_lead_time.dart';
 import 'package:subs_list/features/settings/domain/theme_preference.dart';
 import 'package:subs_list/features/settings/presentation/currency_picker.dart';
 import 'package:subs_list/features/settings/presentation/settings_providers.dart';
@@ -100,7 +101,9 @@ class _SettingsView extends ConsumerWidget {
               ListTile(
                 key: const Key('settings-reminder-lead-time'),
                 title: const Text('Default reminder lead time'),
-                subtitle: Text(_daysLabel(settings.defaultReminderDays)),
+                subtitle: Text(
+                  reminderLeadTimeLabel(settings.defaultReminderDays),
+                ),
                 trailing: DropdownButton<int>(
                   key: const Key('settings-reminder-lead-time-dropdown'),
                   value: settings.defaultReminderDays,
@@ -271,11 +274,6 @@ class _AboutSection extends StatelessWidget {
       ],
     );
   }
-}
-
-String _daysLabel(int days) {
-  if (days == 0) return 'On the renewal day';
-  return days == 1 ? '1 day before renewal' : '$days days before renewal';
 }
 
 Future<void> _runUpdate(

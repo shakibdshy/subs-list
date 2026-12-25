@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:subs_list/app/app.dart';
 import 'package:subs_list/core/database/app_database.dart' hide AppSettings;
+import 'package:subs_list/core/time/clock_providers.dart';
 import 'package:subs_list/features/settings/data/drift_settings_repository.dart';
 import 'package:subs_list/features/settings/domain/app_settings.dart';
 import 'package:subs_list/features/settings/presentation/settings_providers.dart';
@@ -18,6 +19,8 @@ class TestApp {
 Future<TestApp> createTestApp({
   AppSettings? settings,
   String defaultCurrencyCode = 'USD',
+  String localeName = 'en_US',
+  DateTime? today,
 }) async {
   final database = AppDatabase(NativeDatabase.memory());
   final repository = DriftSettingsRepository(database);
@@ -29,7 +32,9 @@ Future<TestApp> createTestApp({
   final container = ProviderContainer(
     overrides: [
       appDatabaseProvider.overrideWithValue(database),
+      deviceLocaleNameProvider.overrideWithValue(localeName),
       deviceLocaleCurrencyCodeProvider.overrideWithValue(defaultCurrencyCode),
+      todayProvider.overrideWithValue(today ?? DateTime(2026, 12, 24)),
     ],
   );
 

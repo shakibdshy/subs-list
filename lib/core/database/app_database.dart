@@ -26,10 +26,67 @@ class AppSettings extends Table {
   Set<Column> get primaryKey => {id};
 }
 
-@DriftDatabase(tables: [AppSettings])
+@TableIndex(
+  name: 'idx_subscriptions_next_renewal_date',
+  columns: {#nextRenewalDate},
+)
+@TableIndex(name: 'idx_subscriptions_status', columns: {#status})
+@DataClassName('SubscriptionRow')
+class Subscriptions extends Table {
+  TextColumn get id => text()();
+
+  TextColumn get name => text()();
+
+  IntColumn get priceMinor => integer()();
+
+  IntColumn get cycleCount => integer()();
+
+  TextColumn get cycleUnit => text()();
+
+  TextColumn get anchorDate => text()();
+
+  TextColumn get nextRenewalDate => text().nullable()();
+
+  TextColumn get category => text().nullable()();
+
+  BoolColumn get reminderEnabled =>
+      boolean().withDefault(const Constant(true))();
+
+  IntColumn get reminderDaysBefore =>
+      integer().withDefault(const Constant(3))();
+
+  TextColumn get status => text().withDefault(const Constant('active'))();
+
+  TextColumn get notes => text().nullable()();
+
+  IntColumn get notificationId => integer().unique()();
+
+  IntColumn get createdAt => integer()();
+
+  IntColumn get updatedAt => integer()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+@DriftDatabase(tables: [AppSettings, Subscriptions])
 class AppDatabase extends _$AppDatabase {
   AppDatabase(super.e);
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
+
+  @override
+  MigrationStrategy get migration => MigrationStrategy(
+    onCreate: (migrator) async {
+      await migrator.createAll();
+    },
+    onUpgrade: (migrator, from, to) async {
+      if (from < 2) {
+        await migrator.createTable(subscriptions);
+        await migrator.createIndex(idxSubscriptionsNextRenewalDate);
+        await migrator.createIndex(idxSubscriptionsStatus);
+      }
+    },
+  );
 }

@@ -32,9 +32,12 @@ final settingsRepositoryProvider = Provider<SettingsRepository>((ref) {
   return DriftSettingsRepository(ref.watch(appDatabaseProvider));
 });
 
+final deviceLocaleNameProvider = Provider<String>((ref) {
+  return WidgetsBinding.instance.platformDispatcher.locale.toString();
+});
+
 final deviceLocaleCurrencyCodeProvider = Provider<String>((ref) {
-  final locale = WidgetsBinding.instance.platformDispatcher.locale;
-  return CurrencyCatalog.codeForLocale(locale.toString());
+  return CurrencyCatalog.codeForLocale(ref.watch(deviceLocaleNameProvider));
 });
 
 final appSettingsProvider = StreamProvider<AppSettings>((ref) async* {
