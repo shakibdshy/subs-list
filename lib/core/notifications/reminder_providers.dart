@@ -38,11 +38,7 @@ final notificationPermissionStatusProvider =
       if (!gateway.platform.supportsScheduledReminders) {
         return NotificationPermissionStatus.undetermined;
       }
-      try {
-        return await gateway.permissionStatus();
-      } catch (_) {
-        return NotificationPermissionStatus.undetermined;
-      }
+      return gateway.permissionStatus();
     });
 
 class ReminderSyncStatusNotifier extends Notifier<ReminderSyncStatus> {
@@ -109,12 +105,6 @@ class ReminderSyncController {
         return;
       }
 
-      final cancelled = await gateway.cancelAll();
-      if (!cancelled.isSuccess) {
-        status.markFailure(subscriptionId: subscriptionId);
-        return;
-      }
-
       await ensureDateFormattingInitialized();
       final subscriptions = await _ref
           .read(subscriptionRepositoryProvider)
@@ -132,6 +122,12 @@ class ReminderSyncController {
         currency: CurrencyCatalog.byCode(settings.baseCurrencyCode),
         localeName: _ref.read(deviceLocaleNameProvider),
       );
+
+      final cancelled = await gateway.cancelAll();
+      if (!cancelled.isSuccess) {
+        status.markFailure(subscriptionId: subscriptionId);
+        return;
+      }
 
       final scheduled = await gateway.schedule(notifications);
       if (!scheduled.isSuccess) {

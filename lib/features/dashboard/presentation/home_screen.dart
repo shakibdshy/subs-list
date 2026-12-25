@@ -1,9 +1,12 @@
+import 'dart:math' as math;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:subs_list/core/formatting/money_formatter.dart';
 import 'package:subs_list/core/time/clock_providers.dart';
 import 'package:subs_list/core/widgets/load_error_view.dart';
+import 'package:subs_list/core/widgets/loading_view.dart';
 import 'package:subs_list/features/settings/domain/currency.dart';
 import 'package:subs_list/features/settings/presentation/settings_providers.dart';
 import 'package:subs_list/features/subscriptions/domain/renewal_calculator.dart';
@@ -25,9 +28,10 @@ class HomeScreen extends ConsumerWidget {
     return Scaffold(
       key: const Key('home-screen'),
       body: subscriptionsAsync.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
+        loading: () => const LoadingView(label: 'Loading Home'),
         error: (error, stackTrace) => Center(
           child: LoadErrorView(
+            title: "Subs List couldn't load your Subscriptions.",
             onRetry: () => ref.invalidate(subscriptionsProvider),
           ),
         ),
@@ -75,33 +79,45 @@ class _HomeContent extends StatelessWidget {
       children: [
         Text('Home', style: Theme.of(context).textTheme.headlineMedium),
         const SizedBox(height: 24),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: _TotalCard(
-                key: const Key('home-monthly-total'),
-                label: 'Monthly Total',
-                amount: formatMoney(
-                  minorUnits: monthlyTotal,
-                  currency: currency,
-                  localeName: localeName,
-                ),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final monthlyCard = _TotalCard(
+              key: const Key('home-monthly-total'),
+              label: 'Monthly Total',
+              amount: formatMoney(
+                minorUnits: monthlyTotal,
+                currency: currency,
+                localeName: localeName,
               ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: _TotalCard(
-                key: const Key('home-yearly-total'),
-                label: 'Yearly Total',
-                amount: formatMoney(
-                  minorUnits: yearlyTotal,
-                  currency: currency,
-                  localeName: localeName,
-                ),
+            );
+            final yearlyCard = _TotalCard(
+              key: const Key('home-yearly-total'),
+              label: 'Yearly Total',
+              amount: formatMoney(
+                minorUnits: yearlyTotal,
+                currency: currency,
+                localeName: localeName,
               ),
-            ),
-          ],
+            );
+            final largeText = MediaQuery.textScalerOf(context).scale(1) > 1.3;
+            if (largeText || constraints.maxWidth < 340) {
+              return Column(
+                children: [
+                  monthlyCard,
+                  const SizedBox(height: 12),
+                  yearlyCard,
+                ],
+              );
+            }
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(child: monthlyCard),
+                const SizedBox(width: 12),
+                Expanded(child: yearlyCard),
+              ],
+            );
+          },
         ),
         const SizedBox(height: 24),
         if (active.isEmpty)
@@ -158,37 +174,50 @@ class _HomeEmpty extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          key: const Key('home-empty-state'),
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              Icons.dashboard_outlined,
-              size: 48,
-              color: theme.colorScheme.primary,
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        return SingleChildScrollView(
+          padding: const EdgeInsets.all(24),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              minHeight: math.max(0.0, constraints.maxHeight - 48),
             ),
-            const SizedBox(height: 16),
-            Text('No Subscriptions yet', style: theme.textTheme.titleLarge),
-            const SizedBox(height: 8),
-            Text(
-              'Add your first Subscription to see your Monthly Total, '
-              'Yearly Total, and upcoming renewals here.',
-              style: theme.textTheme.bodyMedium,
-              textAlign: TextAlign.center,
+            child: Center(
+              child: Column(
+                key: const Key('home-empty-state'),
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.dashboard_outlined,
+                    size: 48,
+                    color: theme.colorScheme.primary,
+                  ),
+                  const SizedBox(height: 16),
+                  Text(
+                    'No Subscriptions yet',
+                    style: theme.textTheme.titleLarge,
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Add your first Subscription to see your Monthly Total, '
+                    'Yearly Total, and upcoming renewals here.',
+                    style: theme.textTheme.bodyMedium,
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 20),
+                  FilledButton.icon(
+                    key: const Key('home-add-subscription-button'),
+                    onPressed: onAdd,
+                    icon: const Icon(Icons.add),
+                    label: const Text('Add Subscription'),
+                  ),
+                ],
+              ),
             ),
-            const SizedBox(height: 20),
-            FilledButton.icon(
-              key: const Key('home-add-subscription-button'),
-              onPressed: onAdd,
-              icon: const Icon(Icons.add),
-              label: const Text('Add Subscription'),
-            ),
-          ],
-        ),
-      ),
+          ),
+        );
+      },
     );
   }
 }

@@ -61,6 +61,41 @@ void main() {
     expect(reloaded.notificationRequestAttempted, isTrue);
   });
 
+  test('migration from v2 backfills notification request attempted', () async {
+    final migrated = AppDatabase(
+      NativeDatabase.memory(
+        setup: (rawDatabase) {
+          rawDatabase.execute('''
+            CREATE TABLE app_settings (
+              id INTEGER NOT NULL DEFAULT 1,
+              base_currency_code TEXT NOT NULL,
+              default_reminder_days INTEGER NOT NULL DEFAULT 3,
+              theme_mode TEXT NOT NULL DEFAULT 'system',
+              onboarding_complete INTEGER NOT NULL DEFAULT 0,
+              show_notification_details INTEGER NOT NULL DEFAULT 1,
+              notification_rationale_shown INTEGER NOT NULL DEFAULT 0,
+              PRIMARY KEY (id)
+            )
+          ''');
+          rawDatabase.execute(
+            "INSERT INTO app_settings (id, base_currency_code, "
+            "notification_rationale_shown) VALUES (1, 'USD', 1)",
+          );
+          rawDatabase.execute('PRAGMA user_version = 2');
+        },
+      ),
+    );
+    addTearDown(migrated.close);
+
+    final settings = await DriftSettingsRepository(migrated).loadOrCreate(
+      defaultBaseCurrencyCode: 'USD',
+    );
+
+    expect(settings.notificationRationaleShown, isTrue);
+    expect(settings.notificationRequestAttempted, isTrue);
+    expect(settings.showNotificationDetails, isTrue);
+  });
+
   test('watchSettings emits persisted changes', () async {
     final initial = await repository.loadOrCreate(
       defaultBaseCurrencyCode: 'USD',

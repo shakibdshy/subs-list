@@ -40,6 +40,7 @@ class FakeNotificationGateway implements NotificationGateway {
   List<int> cancelledIds = [];
   List<ScheduledNotification> scheduled = [];
   List<int> pendingIds = [];
+  List<String> events = [];
   Future<void> Function()? beforeRequestPermission;
 
   @override
@@ -78,6 +79,7 @@ class FakeNotificationGateway implements NotificationGateway {
     List<ScheduledNotification> notifications,
   ) async {
     scheduleCalls++;
+    events.add('schedule');
     if (failSchedule) {
       return const NotificationOperationResult.failure('schedule failed');
     }
@@ -89,6 +91,7 @@ class FakeNotificationGateway implements NotificationGateway {
   @override
   Future<NotificationOperationResult> cancel(int id) async {
     cancelCalls++;
+    events.add('cancel');
     if (failCancel) {
       return const NotificationOperationResult.failure('cancel failed');
     }
@@ -100,6 +103,7 @@ class FakeNotificationGateway implements NotificationGateway {
   @override
   Future<NotificationOperationResult> cancelAll() async {
     cancelAllCalls++;
+    events.add('cancelAll');
     if (failCancel) {
       return const NotificationOperationResult.failure('cancel failed');
     }

@@ -225,6 +225,8 @@ void main() {
     expect(settings.baseCurrencyCode, 'GBP');
     expect(settings.defaultReminderDays, 5);
     expect(settings.onboardingComplete, isTrue);
+    expect(settings.notificationRationaleShown, isTrue);
+    expect(settings.notificationRequestAttempted, isTrue);
 
     final migratedRepository = DriftSubscriptionRepository(
       migrated,

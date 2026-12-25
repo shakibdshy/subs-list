@@ -22,8 +22,48 @@ class ReminderPermissionFlow {
   final NotificationGateway gateway;
   final SettingsRepository settingsRepository;
   final String fallbackBaseCurrencyCode;
+  Future<ReminderPermissionResult>? _inFlightRequest;
 
   Future<ReminderPermissionResult> maybeAutoRequest({
+    required Future<bool> Function() showRationale,
+  }) {
+    return _singleFlight(
+      () => _maybeAutoRequest(showRationale: showRationale),
+    );
+  }
+
+  Future<ReminderPermissionResult> manualRequestIfUndetermined({
+    required Future<bool> Function() showRationale,
+  }) {
+    return _singleFlight(
+      () => _manualRequestIfUndetermined(showRationale: showRationale),
+    );
+  }
+
+  Future<ReminderPermissionResult> _singleFlight(
+    Future<ReminderPermissionResult> Function() action,
+  ) {
+    final inFlight = _inFlightRequest;
+    if (inFlight != null) return inFlight;
+
+    final future = action();
+    _inFlightRequest = future;
+    future.then<void>(
+      (_) {
+        if (identical(_inFlightRequest, future)) {
+          _inFlightRequest = null;
+        }
+      },
+      onError: (_, _) {
+        if (identical(_inFlightRequest, future)) {
+          _inFlightRequest = null;
+        }
+      },
+    );
+    return future;
+  }
+
+  Future<ReminderPermissionResult> _maybeAutoRequest({
     required Future<bool> Function() showRationale,
   }) async {
     if (!gateway.platform.supportsScheduledReminders) {
@@ -58,7 +98,7 @@ class ReminderPermissionFlow {
     return _requestAfterRationale(showRationale);
   }
 
-  Future<ReminderPermissionResult> manualRequestIfUndetermined({
+  Future<ReminderPermissionResult> _manualRequestIfUndetermined({
     required Future<bool> Function() showRationale,
   }) async {
     if (!gateway.platform.supportsScheduledReminders) {
@@ -100,14 +140,16 @@ class ReminderPermissionFlow {
     if (!shouldPrompt) return ReminderPermissionResult.dismissed;
 
     await settingsRepository.update(
-      (current) => current.copyWith(
-        notificationRationaleShown: true,
-        notificationRequestAttempted: true,
-      ),
+      (current) => current.notificationRationaleShown
+          ? current
+          : current.copyWith(notificationRationaleShown: true),
     );
 
     try {
       final status = await gateway.requestPermission();
+      await settingsRepository.update(
+        (current) => current.copyWith(notificationRequestAttempted: true),
+      );
       return status == NotificationPermissionStatus.granted
           ? ReminderPermissionResult.granted
           : ReminderPermissionResult.denied;

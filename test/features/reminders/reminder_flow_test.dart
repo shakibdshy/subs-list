@@ -326,6 +326,29 @@ void main() {
     expect(gateway.scheduled.first.title, 'Upcoming subscription renewal');
   });
 
+  testWidgets('Settings shows unavailable when permission status fails', (
+    tester,
+  ) async {
+    setTestViewport(tester, const Size(390, 844));
+    final gateway = FakeNotificationGateway()..failPermissionStatus = true;
+    final app = await createTestApp(
+      settings: AppSettings.defaults(
+        baseCurrencyCode: 'USD',
+        onboardingComplete: true,
+      ),
+      notificationGateway: gateway,
+    );
+
+    await pumpTestApp(tester, app);
+    await _openSettings(tester);
+    await _scrollToKey(
+      tester,
+      const Key('settings-notification-permission'),
+    );
+
+    expect(find.text('Unavailable'), findsOneWidget);
+  });
+
   testWidgets(
     'Settings retry prompts only while permission is undetermined',
     (tester) async {
@@ -457,6 +480,10 @@ void main() {
     expect(gateway.pendingIds, isNot(contains(222000)));
     expect(gateway.scheduled, isNotEmpty);
     expect(gateway.pendingIds, gateway.scheduled.map((item) => item.id).toList());
+    expect(
+      gateway.events.indexOf('cancelAll'),
+      lessThan(gateway.events.indexOf('schedule')),
+    );
   });
 
   testWidgets('resume normalizes schedules and resyncs reminders', (
@@ -706,6 +733,10 @@ void main() {
     expect(gateway.scheduleCalls, greaterThan(callsBeforeChange));
     expect(gateway.cancelAllCalls, greaterThan(callsBeforeChange));
     expect(gateway.scheduled, isNotEmpty);
+    expect(gateway.scheduled.first.scheduledAt, DateTime(2026, 12, 28, 9));
+    for (final item in gateway.scheduled) {
+      expect(item.scheduledAt.hour, 9);
+    }
   });
 
   testWidgets(
@@ -794,6 +825,59 @@ void main() {
         isTrue,
       );
       expect(find.textContaining('Enabled'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Subscriptions list shows Due Soon beyond the Home top-five limit',
+    (tester) async {
+      setTestViewport(tester, const Size(390, 844));
+      final app = await createTestApp(
+        settings: AppSettings.defaults(
+          baseCurrencyCode: 'USD',
+          onboardingComplete: true,
+        ),
+      );
+      for (var index = 0; index < 5; index++) {
+        await _seed(
+          app,
+          name: 'Earlier $index',
+          nextRenewalDate: DateTime(2026, 12, 24 + index),
+          reminderEnabled: false,
+        );
+      }
+      final dueSoon = await _seed(
+        app,
+        name: 'Due Sixth',
+        nextRenewalDate: DateTime(2026, 12, 30),
+        reminderDaysBefore: 7,
+      );
+
+      await pumpTestApp(tester, app);
+      expect(
+        find.byKey(Key('home-upcoming-${dueSoon.id}')),
+        findsNothing,
+      );
+      expect(find.byKey(const Key('home-next-renewal-due-soon')), findsNothing);
+
+      await _openSubscriptions(tester);
+      await _scrollToKey(
+        tester,
+        Key('subscription-row-due-soon-${dueSoon.id}'),
+      );
+      expect(
+        find.byKey(Key('subscription-row-due-soon-${dueSoon.id}')),
+        findsOneWidget,
+      );
+
+      await tester.ensureVisible(find.text('Due Sixth'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Due Sixth'));
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const Key('subscription-detail-due-soon')),
+        findsOneWidget,
+      );
     },
   );
 

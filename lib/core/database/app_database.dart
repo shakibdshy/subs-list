@@ -95,6 +95,10 @@ class AppDatabase extends _$AppDatabase {
           appSettings,
           appSettings.notificationRequestAttempted,
         );
+        await customStatement(
+          'UPDATE app_settings SET notification_request_attempted = '
+          'notification_rationale_shown WHERE notification_rationale_shown = 1',
+        );
       }
     },
   );

@@ -39,10 +39,14 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
               children: [
                 Align(
                   alignment: Alignment.centerLeft,
-                  child: Icon(
-                    Icons.subscriptions,
-                    size: 56,
-                    color: theme.colorScheme.primary,
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(18),
+                    child: Image.asset(
+                      'assets/branding/app_icon.png',
+                      width: 72,
+                      height: 72,
+                      semanticLabel: 'Subs List',
+                    ),
                   ),
                 ),
                 const SizedBox(height: 24),

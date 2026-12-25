@@ -83,6 +83,8 @@ class LocalNotificationGateway implements NotificationGateway {
     this.wasPermissionRequested,
     Future<String> Function()? localTimezoneIdentifier,
     this.notificationsEnabled,
+    this.requestPermissionResult,
+    this.openSystemSettingsResult,
   }) : _plugin =
            adapter ??
            FlutterLocalNotificationsPluginAdapter(
@@ -100,10 +102,13 @@ class LocalNotificationGateway implements NotificationGateway {
   final Future<bool> Function()? wasPermissionRequested;
   final Future<String> Function() localTimezoneIdentifier;
   final Future<bool?> Function()? notificationsEnabled;
+  final Future<bool?> Function()? requestPermissionResult;
+  final Future<bool> Function()? openSystemSettingsResult;
   bool _timeZonesInitialized = false;
   bool _pluginInitialized = false;
   bool _requestedInSession = false;
   Future<NotificationOperationResult>? _inFlightInitialize;
+  Future<NotificationPermissionStatus>? _inFlightPermissionRequest;
 
   static Future<String> _platformLocalTimezone() async {
     return (await FlutterTimezone.getLocalTimezone()).identifier;
@@ -130,23 +135,23 @@ class LocalNotificationGateway implements NotificationGateway {
 
     final future = _performInitialize();
     _inFlightInitialize = future;
-    future.whenComplete(() {
-      if (identical(_inFlightInitialize, future)) {
-        _inFlightInitialize = null;
-      }
-    });
+    future.then<void>(
+      (_) {
+        if (identical(_inFlightInitialize, future)) {
+          _inFlightInitialize = null;
+        }
+      },
+      onError: (_, _) {
+        if (identical(_inFlightInitialize, future)) {
+          _inFlightInitialize = null;
+        }
+      },
+    );
     return future;
   }
 
   Future<NotificationOperationResult> _performInitialize() async {
     try {
-      if (!_timeZonesInitialized) {
-        tz_data.initializeTimeZones();
-        _timeZonesInitialized = true;
-      }
-      final identifier = await localTimezoneIdentifier();
-      tz.setLocalLocation(tz.getLocation(identifier));
-
       if (!_pluginInitialized) {
         const darwinSettings = DarwinInitializationSettings(
           requestAlertPermission: false,
@@ -175,6 +180,17 @@ class LocalNotificationGateway implements NotificationGateway {
     } catch (error) {
       return NotificationOperationResult.failure(error.toString());
     }
+  }
+
+  Future<tz.Location> _resolveTimezone() async {
+    if (!_timeZonesInitialized) {
+      tz_data.initializeTimeZones();
+      _timeZonesInitialized = true;
+    }
+    final identifier = await localTimezoneIdentifier();
+    final location = tz.getLocation(identifier);
+    tz.setLocalLocation(location);
+    return location;
   }
 
   @override
@@ -229,15 +245,42 @@ class LocalNotificationGateway implements NotificationGateway {
   }
 
   @override
-  Future<NotificationPermissionStatus> requestPermission() async {
+  Future<NotificationPermissionStatus> requestPermission() {
     if (!platform.supportsScheduledReminders) {
-      return NotificationPermissionStatus.undetermined;
+      return Future.value(NotificationPermissionStatus.undetermined);
+    }
+    final inFlight = _inFlightPermissionRequest;
+    if (inFlight != null) return inFlight;
+
+    final future = _performRequestPermission();
+    _inFlightPermissionRequest = future;
+    future.then<void>(
+      (_) {
+        if (identical(_inFlightPermissionRequest, future)) {
+          _inFlightPermissionRequest = null;
+        }
+      },
+      onError: (_, _) {
+        if (identical(_inFlightPermissionRequest, future)) {
+          _inFlightPermissionRequest = null;
+        }
+      },
+    );
+    return future;
+  }
+
+  Future<NotificationPermissionStatus> _performRequestPermission() async {
+    final initialized = await initialize();
+    if (!initialized.isSuccess) {
+      throw StateError(
+        initialized.errorMessage ?? 'Notification plugin initialization failed.',
+      );
     }
 
-    try {
-      await initialize();
-      _requestedInSession = true;
-      bool? granted;
+    bool? granted;
+    if (requestPermissionResult != null) {
+      granted = await requestPermissionResult!();
+    } else {
       switch (platform) {
         case ReminderPlatform.android:
           granted = await _plugin
@@ -260,18 +303,23 @@ class LocalNotificationGateway implements NotificationGateway {
         case ReminderPlatform.unsupported:
           return NotificationPermissionStatus.undetermined;
       }
-      return granted == true
-          ? NotificationPermissionStatus.granted
-          : NotificationPermissionStatus.denied;
-    } catch (_) {
-      _requestedInSession = true;
-      return NotificationPermissionStatus.denied;
     }
+
+    if (granted == null) {
+      throw StateError('Notification permission request did not complete.');
+    }
+    _requestedInSession = true;
+    return granted
+        ? NotificationPermissionStatus.granted
+        : NotificationPermissionStatus.denied;
   }
 
   @override
   Future<bool> openSystemSettings() async {
     try {
+      if (openSystemSettingsResult != null) {
+        return await openSystemSettingsResult!();
+      }
       bool? opened;
       switch (platform) {
         case ReminderPlatform.android:
@@ -316,6 +364,7 @@ class LocalNotificationGateway implements NotificationGateway {
     }
 
     try {
+      final location = await _resolveTimezone();
       const details = NotificationDetails(
         android: AndroidNotificationDetails(
           _channelId,
@@ -331,7 +380,7 @@ class LocalNotificationGateway implements NotificationGateway {
       for (final notification in notifications) {
         final local = notification.scheduledAt.toLocal();
         final scheduledDate = tz.TZDateTime(
-          tz.local,
+          location,
           local.year,
           local.month,
           local.day,

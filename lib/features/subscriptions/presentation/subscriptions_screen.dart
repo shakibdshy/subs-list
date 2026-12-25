@@ -2,9 +2,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:subs_list/core/formatting/money_formatter.dart';
+import 'package:subs_list/core/time/clock_providers.dart';
 import 'package:subs_list/core/widgets/load_error_view.dart';
+import 'package:subs_list/core/widgets/loading_view.dart';
 import 'package:subs_list/features/settings/domain/currency.dart';
 import 'package:subs_list/features/settings/presentation/settings_providers.dart';
+import 'package:subs_list/features/subscriptions/domain/renewal_calculator.dart';
 import 'package:subs_list/features/subscriptions/domain/subscription.dart';
 import 'package:subs_list/features/subscriptions/domain/subscription_status.dart';
 import 'package:subs_list/features/subscriptions/domain/subscription_totals.dart';
@@ -46,13 +49,15 @@ class _SubscriptionsScreenState extends ConsumerState<SubscriptionsScreen> {
     final subscriptionsAsync = ref.watch(subscriptionsProvider);
     final currency = ref.watch(baseCurrencyProvider);
     final localeName = ref.watch(deviceLocaleNameProvider);
+    final today = ref.watch(currentDateProvider);
 
     return Scaffold(
       key: const Key('subscriptions-screen'),
       body: subscriptionsAsync.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
+        loading: () => const LoadingView(label: 'Loading Subscriptions'),
         error: (error, stackTrace) => Center(
           child: LoadErrorView(
+            title: "Subs List couldn't load your Subscriptions.",
             onRetry: () => ref.invalidate(subscriptionsProvider),
           ),
         ),
@@ -192,6 +197,7 @@ class _SubscriptionsScreenState extends ConsumerState<SubscriptionsScreen> {
                     subscription: subscription,
                     currency: currency,
                     localeName: localeName,
+                    today: today,
                   ),
             ],
           );
@@ -272,27 +278,38 @@ class _FilterBox extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
+    final labelText = ExcludeSemantics(
+      child: Text('$label:', style: theme.textTheme.labelMedium),
+    );
+    final largeText = MediaQuery.textScalerOf(context).scale(1) > 1.3;
+
     return Semantics(
       label: '$label filter',
       container: true,
       child: Container(
         constraints: const BoxConstraints(minHeight: 48),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
         decoration: BoxDecoration(
+          color: theme.colorScheme.surfaceContainerLow,
           border: Border.all(color: theme.colorScheme.outlineVariant),
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(12),
         ),
-        child: Row(
-          children: [
-            ExcludeSemantics(
-              child: SizedBox(
-                width: 78,
-                child: Text('$label:', style: theme.textTheme.labelMedium),
+        child: largeText
+            ? Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  labelText,
+                  const SizedBox(height: 4),
+                  SizedBox(width: double.infinity, child: child),
+                ],
+              )
+            : Row(
+                children: [
+                  SizedBox(width: 82, child: labelText),
+                  const SizedBox(width: 8),
+                  Expanded(child: child),
+                ],
               ),
-            ),
-            Expanded(child: child),
-          ],
-        ),
       ),
     );
   }
@@ -374,11 +391,13 @@ class _SubscriptionRow extends StatelessWidget {
     required this.subscription,
     required this.currency,
     required this.localeName,
+    required this.today,
   });
 
   final Subscription subscription;
   final Currency currency;
   final String localeName;
+  final DateTime today;
 
   @override
   Widget build(BuildContext context) {
@@ -398,6 +417,10 @@ class _SubscriptionRow extends StatelessWidget {
         : MaterialLocalizations.of(
             context,
           ).formatMediumDate(subscription.nextRenewalDate!);
+    final dueSoon = RenewalCalculator.isDueSoon(
+      subscription: subscription,
+      today: today,
+    );
 
     return Card(
       child: ListTile(
@@ -411,6 +434,17 @@ class _SubscriptionRow extends StatelessWidget {
             Text('$price · ${subscription.billingCycle.label}'),
             Text('Monthly Equivalent: $monthlyEquivalent'),
             Text('Next Renewal Date: $nextRenewal'),
+            if (dueSoon)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Chip(
+                  key: Key('subscription-row-due-soon-${subscription.id}'),
+                  label: const Text('Due Soon'),
+                  visualDensity: VisualDensity.compact,
+                  backgroundColor: theme.colorScheme.tertiaryContainer,
+                  side: BorderSide.none,
+                ),
+              ),
           ],
         ),
         trailing: Chip(

@@ -35,6 +35,16 @@ void main() {
     );
     expect(plugin.scheduledDates.single.location.name, 'America/New_York');
     expect(plugin.scheduledDates.single.hour, 9);
+    expect(
+      plugin.scheduledModes.single,
+      AndroidScheduleMode.inexactAllowWhileIdle,
+    );
+    final settings = plugin.initializeSettings!.android!;
+    expect(settings.defaultIcon, 'ic_stat_renewal');
+    final darwin = plugin.initializeSettings!.iOS!;
+    expect(darwin.requestAlertPermission, isFalse);
+    expect(darwin.requestBadgePermission, isFalse);
+    expect(darwin.requestSoundPermission, isFalse);
 
     zone = 'Asia/Tokyo';
     expect(
@@ -84,7 +94,6 @@ void main() {
 
     expect(result.isSuccess, isTrue);
     expect(plugin.cancelAllPendingCalls, 1);
-    expect(plugin.cancelAllCalls, 0);
   });
 
   test('memoizes concurrent initialization calls', () async {
@@ -105,12 +114,24 @@ void main() {
     final second = gateway.initialize();
     await Future<void>.delayed(Duration.zero);
     expect(plugin.initializeCalls, 1);
-    expect(timezoneCalls, 1);
+    expect(timezoneCalls, 0);
 
     plugin.initializeGate!.complete();
     final results = await Future.wait([first, second]);
     expect(results.every((result) => result.isSuccess), isTrue);
     expect(plugin.initializeCalls, 1);
+  });
+
+  test('propagates permission-request failures instead of reporting denial', () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+
+    final gateway = LocalNotificationGateway(
+      adapter: _FakePluginAdapter(),
+      localTimezoneIdentifier: () async => 'America/New_York',
+    );
+
+    await expectLater(gateway.requestPermission(), throwsStateError);
   });
 
   test('propagates permission-status failures to the sync layer', () async {
@@ -124,6 +145,77 @@ void main() {
     );
 
     await expectLater(gateway.permissionStatus(), throwsStateError);
+  });
+
+  test('single-flights permission requests and maps the result', () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+
+    var calls = 0;
+    final gate = Completer<bool?>();
+    final gateway = LocalNotificationGateway(
+      adapter: _FakePluginAdapter(),
+      localTimezoneIdentifier: () async => 'America/New_York',
+      requestPermissionResult: () {
+        calls++;
+        return gate.future;
+      },
+    );
+
+    final first = gateway.requestPermission();
+    final second = gateway.requestPermission();
+    await Future<void>.delayed(Duration.zero);
+    expect(calls, 1);
+    gate.complete(true);
+    final results = await Future.wait([first, second]);
+    expect(results, [
+      NotificationPermissionStatus.granted,
+      NotificationPermissionStatus.granted,
+    ]);
+    expect(calls, 1);
+
+    final deniedGateway = LocalNotificationGateway(
+      adapter: _FakePluginAdapter(),
+      localTimezoneIdentifier: () async => 'America/New_York',
+      requestPermissionResult: () async => false,
+    );
+    expect(
+      await deniedGateway.requestPermission(),
+      NotificationPermissionStatus.denied,
+    );
+
+    final incompleteGateway = LocalNotificationGateway(
+      adapter: _FakePluginAdapter(),
+      localTimezoneIdentifier: () async => 'America/New_York',
+      requestPermissionResult: () async => null,
+    );
+    await expectLater(
+      incompleteGateway.requestPermission(),
+      throwsStateError,
+    );
+  });
+
+  test('maps system-settings opening success and failure', () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+
+    var opened = true;
+    final gateway = LocalNotificationGateway(
+      adapter: _FakePluginAdapter(),
+      localTimezoneIdentifier: () async => 'America/New_York',
+      openSystemSettingsResult: () async => opened,
+    );
+
+    expect(await gateway.openSystemSettings(), isTrue);
+    opened = false;
+    expect(await gateway.openSystemSettings(), isFalse);
+
+    final throwingGateway = LocalNotificationGateway(
+      adapter: _FakePluginAdapter(),
+      localTimezoneIdentifier: () async => 'America/New_York',
+      openSystemSettingsResult: () async => throw StateError('failed'),
+    );
+    expect(await throwingGateway.openSystemSettings(), isFalse);
   });
 
   test(
@@ -169,15 +261,17 @@ void main() {
 
 class _FakePluginAdapter implements NotificationPluginAdapter {
   int initializeCalls = 0;
-  int cancelAllCalls = 0;
   int cancelAllPendingCalls = 0;
   Completer<void>? initializeGate;
+  InitializationSettings? initializeSettings;
   final List<tz.TZDateTime> scheduledDates = [];
+  final List<AndroidScheduleMode> scheduledModes = [];
   final List<int> cancelledIds = [];
 
   @override
   Future<bool?> initialize({required InitializationSettings settings}) async {
     initializeCalls++;
+    initializeSettings = settings;
     await initializeGate?.future;
     return true;
   }
@@ -199,6 +293,7 @@ class _FakePluginAdapter implements NotificationPluginAdapter {
     String? body,
   }) async {
     scheduledDates.add(scheduledDate);
+    scheduledModes.add(androidScheduleMode);
   }
 
   @override

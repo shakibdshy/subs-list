@@ -148,6 +148,15 @@ void main() {
       find.textContaining('reminders appear in-app'),
       findsOneWidget,
     );
+    await tester.scrollUntilVisible(
+      find.textContaining('Subs List 0.1.0 (1)'),
+      100,
+      scrollable: find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.byType(Scrollable),
+      ),
+    );
+    expect(find.textContaining('Subs List 0.1.0 (1)'), findsOneWidget);
   });
 }
 

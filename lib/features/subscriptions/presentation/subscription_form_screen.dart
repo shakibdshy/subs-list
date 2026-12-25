@@ -7,6 +7,7 @@ import 'package:subs_list/core/notifications/reminder_permission_flow.dart';
 import 'package:subs_list/core/notifications/reminder_providers.dart';
 import 'package:subs_list/core/time/clock_providers.dart';
 import 'package:subs_list/core/widgets/load_error_view.dart';
+import 'package:subs_list/core/widgets/loading_view.dart';
 import 'package:subs_list/core/widgets/reminder_rationale_dialog.dart';
 import 'package:subs_list/features/settings/domain/app_settings.dart';
 import 'package:subs_list/features/settings/domain/currency.dart';
@@ -169,7 +170,10 @@ class _SubscriptionFormScreenState
         _isEditing ? 'edit-subscription-screen' : 'add-subscription-screen',
       ),
       appBar: AppBar(
-        title: Text(_isEditing ? 'Edit Subscription' : 'Add Subscription'),
+        title: Text(
+          _isEditing ? 'Edit Subscription' : 'Add Subscription',
+          overflow: TextOverflow.ellipsis,
+        ),
         actions: [
           Padding(
             padding: const EdgeInsets.only(right: 8),
@@ -223,6 +227,7 @@ class _SubscriptionFormScreenState
               const SizedBox(height: 16),
               DropdownButtonFormField<BillingCyclePreset>(
                 key: const Key('add-subscription-cycle'),
+                isExpanded: true,
                 initialValue: _cyclePreset,
                 decoration: const InputDecoration(
                   labelText: 'Billing Cycle',
@@ -260,6 +265,7 @@ class _SubscriptionFormScreenState
                     Expanded(
                       child: DropdownButtonFormField<BillingCycleUnit>(
                         key: const Key('add-subscription-custom-unit'),
+                isExpanded: true,
                         initialValue: _customUnit,
                         decoration: const InputDecoration(
                           labelText: 'Unit',
@@ -287,6 +293,7 @@ class _SubscriptionFormScreenState
                 const SizedBox(height: 16),
                 DropdownButtonFormField<SubscriptionStatus>(
                   key: const Key('edit-subscription-status'),
+                isExpanded: true,
                   initialValue: _status,
                   decoration: const InputDecoration(
                     labelText: 'Status',
@@ -410,6 +417,7 @@ class _SubscriptionFormScreenState
                 const SizedBox(height: 8),
                 DropdownButtonFormField<int>(
                   key: const Key('add-subscription-reminder-days'),
+                isExpanded: true,
                   initialValue: _reminderDaysBefore,
                   decoration: InputDecoration(
                     labelText: 'Reminder Lead Time',
@@ -558,12 +566,13 @@ class EditSubscriptionScreen extends ConsumerWidget {
 
     return subscriptionAsync.when(
       loading: () => const Scaffold(
-        body: Center(child: CircularProgressIndicator()),
+        body: LoadingView(label: 'Loading Subscription'),
       ),
       error: (error, stackTrace) => Scaffold(
         appBar: AppBar(title: const Text('Edit Subscription')),
         body: Center(
           child: LoadErrorView(
+            title: "Subs List couldn't load this Subscription.",
             onRetry: () =>
                 ref.invalidate(subscriptionByIdProvider(subscriptionId)),
           ),

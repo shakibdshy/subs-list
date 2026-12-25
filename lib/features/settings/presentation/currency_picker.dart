@@ -52,7 +52,7 @@ class _CurrencyPickerSheetState extends State<_CurrencyPickerSheet> {
                       onChanged: (value) => setState(() => _query = value),
                       decoration: const InputDecoration(
                         prefixIcon: Icon(Icons.search),
-                        hintText: 'Search currencies',
+                        labelText: 'Search currencies',
                         border: OutlineInputBorder(),
                       ),
                     ),
@@ -60,7 +60,10 @@ class _CurrencyPickerSheetState extends State<_CurrencyPickerSheet> {
                   IconButton(
                     tooltip: 'Close currency picker',
                     onPressed: () => Navigator.of(context).pop(),
-                    icon: const Icon(Icons.close),
+                    icon: const Icon(
+                      Icons.close,
+                      semanticLabel: 'Close currency picker',
+                    ),
                   ),
                 ],
               ),

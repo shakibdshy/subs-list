@@ -22,6 +22,7 @@ class SubsListApp extends ConsumerWidget {
       error: (error, stackTrace) => _AppMaterial(
         key: const ValueKey('startup-error'),
         home: AppLoadErrorScreen(
+          error: error,
           onRetry: () => ref.invalidate(appSettingsProvider),
         ),
       ),

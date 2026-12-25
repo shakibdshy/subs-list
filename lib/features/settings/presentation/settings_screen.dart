@@ -1,9 +1,11 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:subs_list/core/app_info.dart';
 import 'package:subs_list/core/notifications/notification_gateway.dart';
 import 'package:subs_list/core/notifications/reminder_permission_flow.dart';
 import 'package:subs_list/core/notifications/reminder_providers.dart';
 import 'package:subs_list/core/widgets/load_error_view.dart';
+import 'package:subs_list/core/widgets/loading_view.dart';
 import 'package:subs_list/core/widgets/reminder_rationale_dialog.dart';
 import 'package:subs_list/features/settings/domain/app_settings.dart';
 import 'package:subs_list/features/settings/domain/currency.dart';
@@ -20,9 +22,10 @@ class SettingsScreen extends ConsumerWidget {
     final settingsAsync = ref.watch(appSettingsProvider);
 
     return settingsAsync.when(
-      loading: () => const Center(child: CircularProgressIndicator()),
+      loading: () => const LoadingView(label: 'Loading Settings'),
       error: (error, stackTrace) => Center(
         child: LoadErrorView(
+          title: "Subs List couldn't load your settings.",
           onRetry: () => ref.invalidate(appSettingsProvider),
         ),
       ),
@@ -62,32 +65,24 @@ class _SettingsView extends ConsumerWidget {
               children: [
                 Text('Theme', style: theme.textTheme.titleSmall),
                 const SizedBox(height: 8),
-                SegmentedButton<ThemePreference>(
+                Wrap(
                   key: const Key('settings-theme-selector'),
-                  segments: const [
-                    ButtonSegment(
-                      value: ThemePreference.system,
-                      label: Text('System'),
-                    ),
-                    ButtonSegment(
-                      value: ThemePreference.light,
-                      label: Text('Light'),
-                    ),
-                    ButtonSegment(
-                      value: ThemePreference.dark,
-                      label: Text('Dark'),
-                    ),
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final preference in ThemePreference.values)
+                      ChoiceChip(
+                        key: Key('settings-theme-${preference.name}'),
+                        label: Text(_themeLabel(preference)),
+                        selected: settings.themePreference == preference,
+                        onSelected: (_) => _runUpdate(
+                          context,
+                          () => ref
+                              .read(settingsControllerProvider)
+                              .setThemePreference(preference),
+                        ),
+                      ),
                   ],
-                  selected: {settings.themePreference},
-                  onSelectionChanged: (selection) {
-                    if (selection.isEmpty) return;
-                    _runUpdate(
-                      context,
-                      () => ref
-                          .read(settingsControllerProvider)
-                          .setThemePreference(selection.first),
-                    );
-                  },
                 ),
               ],
             ),
@@ -344,6 +339,14 @@ class _SettingsView extends ConsumerWidget {
     };
   }
 
+  String _themeLabel(ThemePreference preference) {
+    return switch (preference) {
+      ThemePreference.system => 'System',
+      ThemePreference.light => 'Light',
+      ThemePreference.dark => 'Dark',
+    };
+  }
+
   void _showPrivacyAboutDialog(BuildContext context) {
     showDialog<void>(
       context: context,
@@ -384,6 +387,11 @@ class _SettingsView extends ConsumerWidget {
                     'Scheduled renewal reminders are available on Android, iOS, '
                     'and macOS. On Windows, Linux, and web, reminders appear '
                     'in-app while the app is open.',
+              ),
+              SizedBox(height: 16),
+              _AboutSection(
+                title: 'App version',
+                body: '${AppInfo.name} ${AppInfo.versionLabel}',
               ),
             ],
           ),

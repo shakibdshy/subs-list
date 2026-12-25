@@ -71,7 +71,7 @@ void main() {
       expect(result, ReminderPermissionResult.granted);
       expect(rationaleCalls, 1);
       expect(rationaleBeforeRequest, isTrue);
-      expect(attemptBeforeRequest, isTrue);
+      expect(attemptBeforeRequest, isFalse);
       expect(await rationaleFlag(), isTrue);
       expect(await requestAttemptedFlag(), isTrue);
       expect(gateway.requestPermissionCalls, 1);
@@ -229,16 +229,7 @@ void main() {
     rationaleGate.complete(true);
     final results = await Future.wait([first, second]);
 
-    expect(
-      results.where((result) => result == ReminderPermissionResult.granted),
-      hasLength(1),
-    );
-    expect(
-      results.where(
-        (result) => result == ReminderPermissionResult.alreadyAttempted,
-      ),
-      hasLength(1),
-    );
+    expect(results, [ReminderPermissionResult.granted, ReminderPermissionResult.granted]);
     expect(rationaleCalls, 1);
     expect(gateway.requestPermissionCalls, 1);
   });
@@ -325,7 +316,8 @@ void main() {
 
     expect(result, ReminderPermissionResult.granted);
     expect(rationaleBeforeRequest, isTrue);
-    expect(attemptBeforeRequest, isTrue);
+    expect(attemptBeforeRequest, isFalse);
+    expect(await requestAttemptedFlag(), isTrue);
   });
 
   test('handles gateway failures safely', () async {
@@ -350,7 +342,8 @@ void main() {
       await flow.maybeAutoRequest(showRationale: () async => true),
       ReminderPermissionResult.failed,
     );
-    expect(await requestAttemptedFlag(), isTrue);
+    expect(await requestAttemptedFlag(), isFalse);
+    expect(await rationaleFlag(), isTrue);
   });
 }
 

@@ -5,11 +5,14 @@ import 'package:subs_list/core/formatting/money_formatter.dart';
 import 'package:subs_list/core/notifications/reminder_permission_flow.dart';
 import 'package:subs_list/core/notifications/reminder_providers.dart';
 import 'package:subs_list/core/notifications/reminder_sync_status.dart';
+import 'package:subs_list/core/time/clock_providers.dart';
 import 'package:subs_list/core/widgets/load_error_view.dart';
+import 'package:subs_list/core/widgets/loading_view.dart';
 import 'package:subs_list/core/widgets/reminder_rationale_dialog.dart';
 import 'package:subs_list/features/settings/domain/currency.dart';
 import 'package:subs_list/features/settings/domain/reminder_lead_time.dart';
 import 'package:subs_list/features/settings/presentation/settings_providers.dart';
+import 'package:subs_list/features/subscriptions/domain/renewal_calculator.dart';
 import 'package:subs_list/features/subscriptions/domain/subscription.dart';
 import 'package:subs_list/features/subscriptions/domain/subscription_status.dart';
 import 'package:subs_list/features/subscriptions/domain/subscription_totals.dart';
@@ -29,6 +32,7 @@ class SubscriptionDetailScreen extends ConsumerWidget {
     final currency = ref.watch(baseCurrencyProvider);
     final localeName = ref.watch(deviceLocaleNameProvider);
     final syncStatus = ref.watch(reminderSyncStatusProvider);
+    final today = ref.watch(currentDateProvider);
 
     return Scaffold(
       key: const Key('subscription-detail-screen'),
@@ -39,16 +43,20 @@ class SubscriptionDetailScreen extends ConsumerWidget {
             IconButton(
               key: const Key('edit-subscription-button'),
               tooltip: 'Edit Subscription',
-              icon: const Icon(Icons.edit_outlined),
+              icon: const Icon(
+                Icons.edit_outlined,
+                semanticLabel: 'Edit Subscription',
+              ),
               onPressed: () =>
                   context.push('/subscriptions/${subscription.id}/edit'),
             ),
         ],
       ),
       body: subscriptionAsync.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
+        loading: () => const LoadingView(label: 'Loading Subscription'),
         error: (error, stackTrace) => Center(
           child: LoadErrorView(
+            title: "Subs List couldn't load this Subscription.",
             onRetry: () => ref.invalidate(
               subscriptionByIdProvider(subscriptionId),
             ),
@@ -63,6 +71,7 @@ class SubscriptionDetailScreen extends ConsumerWidget {
             subscription: subscription,
             currency: currency,
             localeName: localeName,
+            today: today,
             syncStatus: syncStatus,
             onRetryReminders: () =>
                 _retryReminders(context, ref, subscription.id),
@@ -96,6 +105,7 @@ class _SubscriptionDetails extends StatelessWidget {
     required this.subscription,
     required this.currency,
     required this.localeName,
+    required this.today,
     required this.syncStatus,
     required this.onRetryReminders,
   });
@@ -103,6 +113,7 @@ class _SubscriptionDetails extends StatelessWidget {
   final Subscription subscription;
   final Currency currency;
   final String localeName;
+  final DateTime today;
   final ReminderSyncStatus syncStatus;
   final VoidCallback onRetryReminders;
 
@@ -139,10 +150,31 @@ class _SubscriptionDetails extends StatelessWidget {
       child: ListView(
         padding: const EdgeInsets.all(24),
         children: [
-          Text(
-            subscription.name,
-            key: const Key('subscription-detail-name'),
-            style: theme.textTheme.headlineMedium,
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Text(
+                  subscription.name,
+                  key: const Key('subscription-detail-name'),
+                  style: theme.textTheme.headlineMedium,
+                ),
+              ),
+              if (RenewalCalculator.isDueSoon(
+                subscription: subscription,
+                today: today,
+              ))
+                Padding(
+                  padding: const EdgeInsets.only(left: 12, top: 4),
+                  child: Chip(
+                    key: const Key('subscription-detail-due-soon'),
+                    label: const Text('Due Soon'),
+                    visualDensity: VisualDensity.compact,
+                    backgroundColor: theme.colorScheme.tertiaryContainer,
+                    side: BorderSide.none,
+                  ),
+                ),
+            ],
           ),
           const SizedBox(height: 16),
           _DetailCard(

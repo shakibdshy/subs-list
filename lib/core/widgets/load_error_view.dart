@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 class LoadErrorView extends StatelessWidget {
   const LoadErrorView({
     required this.onRetry,
-    this.title = "Subs List couldn't load your settings.",
+    this.title = "Subs List couldn't load your data.",
     this.message = 'Your data has not been changed. Try again.',
     super.key,
   });
@@ -23,10 +23,18 @@ class LoadErrorView extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
-              Icons.error_outline,
-              size: 40,
-              color: theme.colorScheme.error,
+            Container(
+              width: 64,
+              height: 64,
+              decoration: BoxDecoration(
+                color: theme.colorScheme.errorContainer,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                Icons.error_outline,
+                size: 32,
+                color: theme.colorScheme.onErrorContainer,
+              ),
             ),
             const SizedBox(height: 16),
             Text(
