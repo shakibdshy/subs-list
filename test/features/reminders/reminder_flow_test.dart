@@ -437,6 +437,28 @@ void main() {
     },
   );
 
+  testWidgets('app start replaces stale pending reminders', (tester) async {
+    setTestViewport(tester, const Size(390, 844));
+    final gateway = FakeNotificationGateway()
+      ..pendingIds = [111000, 222000];
+    final app = await createTestApp(
+      settings: AppSettings.defaults(
+        baseCurrencyCode: 'USD',
+        onboardingComplete: true,
+      ),
+      notificationGateway: gateway,
+    );
+    await _seed(app, name: 'Netflix');
+
+    await pumpTestApp(tester, app);
+
+    expect(gateway.cancelAllCalls, 1);
+    expect(gateway.pendingIds, isNot(contains(111000)));
+    expect(gateway.pendingIds, isNot(contains(222000)));
+    expect(gateway.scheduled, isNotEmpty);
+    expect(gateway.pendingIds, gateway.scheduled.map((item) => item.id).toList());
+  });
+
   testWidgets('resume normalizes schedules and resyncs reminders', (
     tester,
   ) async {
