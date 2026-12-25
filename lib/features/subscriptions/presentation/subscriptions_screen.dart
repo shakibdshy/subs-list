@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:subs_list/app/retry_providers.dart';
 import 'package:subs_list/core/formatting/money_formatter.dart';
 import 'package:subs_list/core/time/clock_providers.dart';
 import 'package:subs_list/core/widgets/load_error_view.dart';
@@ -58,7 +59,7 @@ class _SubscriptionsScreenState extends ConsumerState<SubscriptionsScreen> {
         error: (error, stackTrace) => Center(
           child: LoadErrorView(
             title: "Subs List couldn't load your Subscriptions.",
-            onRetry: () => ref.invalidate(subscriptionsProvider),
+            onRetry: () => retrySubscriptionData(ref),
           ),
         ),
         data: (subscriptions) {
@@ -193,11 +194,14 @@ class _SubscriptionsScreenState extends ConsumerState<SubscriptionsScreen> {
                 _NoResults(onClearFilters: _clearFilters)
               else
                 for (final subscription in filtered)
-                  _SubscriptionRow(
-                    subscription: subscription,
-                    currency: currency,
-                    localeName: localeName,
-                    today: today,
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: _SubscriptionRow(
+                      subscription: subscription,
+                      currency: currency,
+                      localeName: localeName,
+                      today: today,
+                    ),
                   ),
             ],
           );
@@ -281,7 +285,7 @@ class _FilterBox extends StatelessWidget {
     final labelText = ExcludeSemantics(
       child: Text('$label:', style: theme.textTheme.labelMedium),
     );
-    final largeText = MediaQuery.textScalerOf(context).scale(1) > 1.3;
+    final largeText = MediaQuery.textScalerOf(context).scale(14) > 14 * 1.3;
 
     return Semantics(
       label: '$label filter',

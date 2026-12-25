@@ -60,10 +60,7 @@ class _CurrencyPickerSheetState extends State<_CurrencyPickerSheet> {
                   IconButton(
                     tooltip: 'Close currency picker',
                     onPressed: () => Navigator.of(context).pop(),
-                    icon: const Icon(
-                      Icons.close,
-                      semanticLabel: 'Close currency picker',
-                    ),
+                    icon: const Icon(Icons.close),
                   ),
                 ],
               ),

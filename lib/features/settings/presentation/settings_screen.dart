@@ -1,5 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:subs_list/app/retry_providers.dart';
 import 'package:subs_list/core/app_info.dart';
 import 'package:subs_list/core/notifications/notification_gateway.dart';
 import 'package:subs_list/core/notifications/reminder_permission_flow.dart';
@@ -26,7 +28,7 @@ class SettingsScreen extends ConsumerWidget {
       error: (error, stackTrace) => Center(
         child: LoadErrorView(
           title: "Subs List couldn't load your settings.",
-          onRetry: () => ref.invalidate(appSettingsProvider),
+          onRetry: () => retrySettingsAndDatabase(ref),
         ),
       ),
       data: (settings) => _SettingsView(settings: settings),
@@ -159,8 +161,7 @@ class _SettingsView extends ConsumerWidget {
                   trailing: permission == NotificationPermissionStatus.denied
                       ? TextButton(
                           key: const Key('settings-open-system-settings'),
-                          onPressed: () =>
-                              _openSystemSettings(context, ref),
+                          onPressed: () => _openSystemSettings(context, ref),
                           child: const Text('Open settings'),
                         )
                       : null,
@@ -224,25 +225,35 @@ class _SettingsView extends ConsumerWidget {
         Text('Privacy', style: theme.textTheme.titleMedium),
         const SizedBox(height: 8),
         Card(
-          child: ListTile(
-            key: const Key('settings-privacy-about'),
-            leading: const Icon(Icons.privacy_tip_outlined),
-            title: const Text('Privacy & about'),
-            subtitle: const Text(
-              'Local-only storage, data protection, and platform reminders',
-            ),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => _showPrivacyAboutDialog(context),
+          child: Column(
+            children: [
+              ListTile(
+                key: const Key('settings-privacy-policy'),
+                leading: const Icon(Icons.policy_outlined),
+                title: const Text('Privacy policy'),
+                subtitle: const Text('How Subs List handles your data'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => context.push('/privacy'),
+              ),
+              const Divider(height: 1),
+              ListTile(
+                key: const Key('settings-privacy-about'),
+                leading: const Icon(Icons.privacy_tip_outlined),
+                title: const Text('Privacy & about'),
+                subtitle: const Text(
+                  'Local-only storage, data protection, and platform reminders',
+                ),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => _showPrivacyAboutDialog(context),
+              ),
+            ],
           ),
         ),
       ],
     );
   }
 
-  Future<void> _changeBaseCurrency(
-    BuildContext context,
-    WidgetRef ref,
-  ) async {
+  Future<void> _changeBaseCurrency(BuildContext context, WidgetRef ref) async {
     final selected = await showCurrencyPicker(
       context,
       selectedCode: settings.baseCurrencyCode,
@@ -280,13 +291,10 @@ class _SettingsView extends ConsumerWidget {
 
     if (confirmed != true || !context.mounted) return;
 
-    await _runUpdate(
-      context,
-      () async {
-        await ref.read(settingsControllerProvider).setBaseCurrency(selected);
-        await ref.read(reminderSyncControllerProvider).sync();
-      },
-    );
+    await _runUpdate(context, () async {
+      await ref.read(settingsControllerProvider).setBaseCurrency(selected);
+      await ref.read(reminderSyncControllerProvider).sync();
+    });
   }
 
   Future<void> _updateNotificationDetails(
@@ -305,13 +313,13 @@ class _SettingsView extends ConsumerWidget {
   Future<void> _manualRetry(BuildContext context, WidgetRef ref) async {
     final result = await ref
         .read(reminderSyncControllerProvider)
-        .manualRetry(
-          showRationale: () => showReminderRationaleDialog(context),
-        );
+        .manualRetry(showRationale: () => showReminderRationaleDialog(context));
     if (!context.mounted) return;
     if (result == ReminderPermissionResult.denied ||
         result == ReminderPermissionResult.alreadyDenied) {
       showReminderDeniedNotice(context);
+    } else if (result == ReminderPermissionResult.failed) {
+      showReminderPermissionFailedNotice(context);
     }
   }
 

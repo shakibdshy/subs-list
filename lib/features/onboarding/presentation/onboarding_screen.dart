@@ -45,6 +45,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                       'assets/branding/app_icon.png',
                       width: 72,
                       height: 72,
+                      cacheWidth: 144,
+                      cacheHeight: 144,
                       semanticLabel: 'Subs List',
                     ),
                   ),

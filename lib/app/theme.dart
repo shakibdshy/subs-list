@@ -12,6 +12,8 @@ extension ThemePreferenceMaterialX on ThemePreference {
 
 abstract final class SubsListTheme {
   static const seedColor = Color(0xFF0F766E);
+  static const splashLight = seedColor;
+  static const splashDark = Color(0xFF0B5F59);
   static const lightSurface = Color(0xFFF8FAFC);
   static const darkSurface = Color(0xFF0B1220);
 
@@ -160,7 +162,6 @@ abstract final class SubsListTheme {
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(8),
         ),
-        side: BorderSide.none,
         labelStyle: resolvedTextTheme.labelMedium,
       ),
       dialogTheme: DialogThemeData(

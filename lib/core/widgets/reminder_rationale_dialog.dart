@@ -36,3 +36,21 @@ void showReminderDeniedNotice(BuildContext context) {
     ),
   );
 }
+
+void showReminderPermissionFailedNotice(BuildContext context) {
+  ScaffoldMessenger.of(context).showSnackBar(
+    const SnackBar(
+      content: Text(
+        'Could not request notification permission. Try again in Settings.',
+      ),
+    ),
+  );
+}
+
+void showInAppRemindersNotice(BuildContext context) {
+  ScaffoldMessenger.of(context).showSnackBar(
+    const SnackBar(
+      content: Text('Reminders appear in-app while the app is open.'),
+    ),
+  );
+}

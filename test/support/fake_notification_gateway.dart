@@ -8,6 +8,7 @@ class FakeNotificationGateway implements NotificationGateway {
     NotificationPermissionStatus? permissionAfterRequest,
     this.failInitialize = false,
     this.failPermissionStatus = false,
+    this.failRequestPermission = false,
     this.failCancel = false,
     this.failSchedule = false,
     this.systemSettingsOpened = true,
@@ -25,6 +26,7 @@ class FakeNotificationGateway implements NotificationGateway {
   NotificationPermissionStatus requestPermissionResult;
   bool failInitialize;
   bool failPermissionStatus;
+  bool failRequestPermission;
   bool failCancel;
   bool failSchedule;
   bool systemSettingsOpened;
@@ -64,6 +66,9 @@ class FakeNotificationGateway implements NotificationGateway {
   Future<NotificationPermissionStatus> requestPermission() async {
     requestPermissionCalls++;
     await beforeRequestPermission?.call();
+    if (failRequestPermission) {
+      throw StateError('permission request failed');
+    }
     permissionStatusValue = requestPermissionResult;
     return requestPermissionResult;
   }

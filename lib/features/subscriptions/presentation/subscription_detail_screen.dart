@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:subs_list/app/retry_providers.dart';
 import 'package:subs_list/core/formatting/money_formatter.dart';
 import 'package:subs_list/core/notifications/reminder_permission_flow.dart';
 import 'package:subs_list/core/notifications/reminder_providers.dart';
@@ -43,10 +44,7 @@ class SubscriptionDetailScreen extends ConsumerWidget {
             IconButton(
               key: const Key('edit-subscription-button'),
               tooltip: 'Edit Subscription',
-              icon: const Icon(
-                Icons.edit_outlined,
-                semanticLabel: 'Edit Subscription',
-              ),
+              icon: const Icon(Icons.edit_outlined),
               onPressed: () =>
                   context.push('/subscriptions/${subscription.id}/edit'),
             ),
@@ -57,9 +55,10 @@ class SubscriptionDetailScreen extends ConsumerWidget {
         error: (error, stackTrace) => Center(
           child: LoadErrorView(
             title: "Subs List couldn't load this Subscription.",
-            onRetry: () => ref.invalidate(
-              subscriptionByIdProvider(subscriptionId),
-            ),
+            onRetry: () {
+              retrySubscriptionData(ref);
+              ref.invalidate(subscriptionByIdProvider(subscriptionId));
+            },
           ),
         ),
         data: (subscription) {
@@ -96,6 +95,8 @@ class SubscriptionDetailScreen extends ConsumerWidget {
     if (result == ReminderPermissionResult.denied ||
         result == ReminderPermissionResult.alreadyDenied) {
       showReminderDeniedNotice(context);
+    } else if (result == ReminderPermissionResult.failed) {
+      showReminderPermissionFailedNotice(context);
     }
   }
 }
@@ -136,9 +137,7 @@ class _SubscriptionDetails extends StatelessWidget {
       currency: currency,
       localeName: localeName,
     );
-    final anchorDate = localizations.formatMediumDate(
-      subscription.anchorDate,
-    );
+    final anchorDate = localizations.formatMediumDate(subscription.anchorDate);
     final nextRenewalDate = subscription.nextRenewalDate == null
         ? '—'
         : localizations.formatMediumDate(subscription.nextRenewalDate!);
@@ -147,67 +146,85 @@ class _SubscriptionDetails extends StatelessWidget {
         : 'Off';
 
     return SafeArea(
-      child: ListView(
-        padding: const EdgeInsets.all(24),
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 720),
+          child: ListView(
+            padding: const EdgeInsets.all(24),
             children: [
-              Expanded(
-                child: Text(
-                  subscription.name,
-                  key: const Key('subscription-detail-name'),
-                  style: theme.textTheme.headlineMedium,
-                ),
-              ),
-              if (RenewalCalculator.isDueSoon(
-                subscription: subscription,
-                today: today,
-              ))
-                Padding(
-                  padding: const EdgeInsets.only(left: 12, top: 4),
-                  child: Chip(
-                    key: const Key('subscription-detail-due-soon'),
-                    label: const Text('Due Soon'),
-                    visualDensity: VisualDensity.compact,
-                    backgroundColor: theme.colorScheme.tertiaryContainer,
-                    side: BorderSide.none,
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Text(
+                      subscription.name,
+                      key: const Key('subscription-detail-name'),
+                      style: theme.textTheme.headlineMedium,
+                    ),
                   ),
+                  if (RenewalCalculator.isDueSoon(
+                    subscription: subscription,
+                    today: today,
+                  ))
+                    Padding(
+                      padding: const EdgeInsets.only(left: 12, top: 4),
+                      child: Chip(
+                        key: const Key('subscription-detail-due-soon'),
+                        label: const Text('Due Soon'),
+                        visualDensity: VisualDensity.compact,
+                        backgroundColor: theme.colorScheme.tertiaryContainer,
+                        side: BorderSide.none,
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              _DetailCard(
+                children: [
+                  _DetailRow(
+                    label: 'Category',
+                    value: subscription.category ?? '—',
+                  ),
+                  _DetailRow(
+                    label: 'Price',
+                    value: '$price · ${subscription.billingCycle.label}',
+                  ),
+                  _DetailRow(
+                    label: 'Billing Cycle',
+                    value: subscription.billingCycle.label,
+                  ),
+                  _DetailRow(
+                    label: 'Monthly Equivalent',
+                    value: monthlyEquivalent,
+                  ),
+                  _DetailRow(
+                    label: 'Yearly Equivalent',
+                    value: yearlyEquivalent,
+                  ),
+                  _DetailRow(label: 'Anchor Date', value: anchorDate),
+                  _DetailRow(
+                    label: 'Next Renewal Date',
+                    value: nextRenewalDate,
+                  ),
+                  _DetailRow(label: 'Status', value: subscription.status.label),
+                  _DetailRow(label: 'Reminder', value: reminder),
+                  _DetailRow(label: 'Notes', value: subscription.notes ?? '—'),
+                ],
+              ),
+              if (syncStatus.affectsSubscription(subscription.id)) ...[
+                const SizedBox(height: 16),
+                _ReminderSyncError(
+                  message:
+                      syncStatus.message ??
+                      ReminderSyncStatus.defaultFailureMessage,
+                  onRetry: onRetryReminders,
                 ),
+              ],
+              const SizedBox(height: 24),
+              _SubscriptionActions(subscription: subscription),
             ],
           ),
-          const SizedBox(height: 16),
-          _DetailCard(
-            children: [
-              _DetailRow(label: 'Category', value: subscription.category ?? '—'),
-              _DetailRow(
-                label: 'Price',
-                value: '$price · ${subscription.billingCycle.label}',
-              ),
-              _DetailRow(
-                label: 'Billing Cycle',
-                value: subscription.billingCycle.label,
-              ),
-              _DetailRow(label: 'Monthly Equivalent', value: monthlyEquivalent),
-              _DetailRow(label: 'Yearly Equivalent', value: yearlyEquivalent),
-              _DetailRow(label: 'Anchor Date', value: anchorDate),
-              _DetailRow(label: 'Next Renewal Date', value: nextRenewalDate),
-              _DetailRow(label: 'Status', value: subscription.status.label),
-              _DetailRow(label: 'Reminder', value: reminder),
-              _DetailRow(label: 'Notes', value: subscription.notes ?? '—'),
-            ],
-          ),
-          if (syncStatus.affectsSubscription(subscription.id)) ...[
-            const SizedBox(height: 16),
-            _ReminderSyncError(
-              message:
-                  syncStatus.message ?? ReminderSyncStatus.defaultFailureMessage,
-              onRetry: onRetryReminders,
-            ),
-          ],
-          const SizedBox(height: 24),
-          _SubscriptionActions(subscription: subscription),
-        ],
+        ),
       ),
     );
   }
@@ -230,7 +247,10 @@ class _ReminderSyncError extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
         child: Row(
           children: [
-            Icon(Icons.error_outline, color: theme.colorScheme.onErrorContainer),
+            Icon(
+              Icons.error_outline,
+              color: theme.colorScheme.onErrorContainer,
+            ),
             const SizedBox(width: 12),
             Expanded(
               child: Text(
@@ -338,7 +358,8 @@ class _SubscriptionActions extends ConsumerWidget {
     if (!await _confirm(
       context,
       title: 'Delete Subscription?',
-      content: 'This permanently removes the Subscription and cannot be undone.',
+      content:
+          'This permanently removes the Subscription and cannot be undone.',
       confirmLabel: 'Delete',
       confirmKey: const Key('confirm-delete-subscription'),
     )) {

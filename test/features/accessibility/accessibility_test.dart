@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:subs_list/features/settings/domain/app_settings.dart';
+import 'package:subs_list/features/settings/domain/theme_preference.dart';
 import 'package:subs_list/features/subscriptions/domain/billing_cycle.dart';
 import 'package:subs_list/features/subscriptions/domain/subscription.dart';
 import 'package:subs_list/features/subscriptions/presentation/subscriptions_providers.dart';
@@ -43,6 +44,40 @@ void main() {
     await _openTab(tester, 'Subscriptions');
     await tester.tap(find.byKey(const Key('add-subscription-button')));
     await tester.pumpAndSettle();
+    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+    await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+
+    semantics.dispose();
+  });
+
+  testWidgets('wide layout and dark theme meet accessibility guidelines', (
+    tester,
+  ) async {
+    setTestViewport(tester, const Size(1280, 900));
+    final semantics = tester.ensureSemantics();
+    tester.platformDispatcher.textScaleFactorTestValue = 0.9;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final app = await createTestApp(
+      settings: AppSettings.defaults(
+        baseCurrencyCode: 'USD',
+        onboardingComplete: true,
+      ).copyWith(themePreference: ThemePreference.dark),
+    );
+    await _seed(app, name: 'Netflix', category: 'Entertainment');
+
+    await pumpTestApp(tester, app);
+    expect(find.byType(NavigationRail), findsOneWidget);
+    final context = tester.element(find.byKey(const Key('home-screen')));
+    expect(Theme.of(context).brightness, Brightness.dark);
+    expect(tester.takeException(), isNull);
+    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+    await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+
+    await _openTab(tester, 'Subscriptions');
+    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+    await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+
+    await _openTab(tester, 'Settings');
     await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
     await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
 
@@ -109,9 +144,36 @@ void main() {
     expect(find.byKey(const Key('onboarding-get-started')), findsOneWidget);
   });
 
-  testWidgets('key controls expose meaningful semantic labels', (
+  testWidgets('compact phone width avoids overflow on key screens', (
     tester,
   ) async {
+    setTestViewport(tester, const Size(320, 640));
+    final app = await createTestApp(
+      settings: AppSettings.defaults(
+        baseCurrencyCode: 'USD',
+        onboardingComplete: true,
+      ),
+    );
+    await _seed(app, name: 'Netflix', category: 'Entertainment');
+
+    await pumpTestApp(tester, app);
+    expect(tester.takeException(), isNull);
+    await _openTab(tester, 'Subscriptions');
+    expect(tester.takeException(), isNull);
+    await tester.tap(find.byKey(const Key('add-subscription-button')));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    await _scrollToEnd(tester);
+    expect(tester.takeException(), isNull);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await _openTab(tester, 'Settings');
+    expect(tester.takeException(), isNull);
+    await _scrollToEnd(tester);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('key controls expose meaningful semantic labels', (tester) async {
     setTestViewport(tester, const Size(390, 844));
     final semantics = tester.ensureSemantics();
     final app = await createTestApp(
@@ -138,19 +200,13 @@ void main() {
 
     await tester.tap(find.text('Netflix'));
     await tester.pumpAndSettle();
-    expect(
-      find.bySemanticsLabel(RegExp('Edit Subscription')),
-      findsOneWidget,
-    );
+    expect(find.byTooltip('Edit Subscription'), findsOneWidget);
     await tester.pageBack();
     await tester.pumpAndSettle();
 
     await _openTab(tester, 'Settings');
     await _scrollToKey(tester, const Key('settings-privacy-about'));
-    expect(
-      find.bySemanticsLabel(RegExp('Privacy & about')),
-      findsOneWidget,
-    );
+    expect(find.bySemanticsLabel(RegExp('Privacy & about')), findsOneWidget);
 
     await _openTab(tester, 'Home');
     await tester.tap(find.byKey(const Key('home-view-all-subscriptions')));
@@ -173,7 +229,7 @@ Future<Subscription> _seed(
           name: name,
           priceMinor: 1599,
           billingCycle: BillingCycle.monthly,
-          nextRenewalDate: DateTime(2026, 12, 31),
+          nextRenewalDate: DateTime(2026, 12, 26),
           category: category,
           reminderEnabled: true,
           reminderDaysBefore: 3,
@@ -183,10 +239,11 @@ Future<Subscription> _seed(
 }
 
 Future<void> _openTab(WidgetTester tester, String label) async {
-  final target = find.descendant(
-    of: find.byType(NavigationBar),
-    matching: find.text(label),
-  );
+  final navigationBar = find.byType(NavigationBar);
+  final navigationRail = find.byType(NavigationRail);
+  final target = navigationBar.evaluate().isNotEmpty
+      ? find.descendant(of: navigationBar, matching: find.text(label))
+      : find.descendant(of: navigationRail, matching: find.text(label));
   await tester.tap(target);
   await tester.pumpAndSettle();
 }

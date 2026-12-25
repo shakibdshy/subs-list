@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:subs_list/app/retry_providers.dart';
 import 'package:subs_list/core/formatting/money_formatter.dart';
 import 'package:subs_list/core/time/clock_providers.dart';
 import 'package:subs_list/core/widgets/load_error_view.dart';
@@ -32,7 +33,7 @@ class HomeScreen extends ConsumerWidget {
         error: (error, stackTrace) => Center(
           child: LoadErrorView(
             title: "Subs List couldn't load your Subscriptions.",
-            onRetry: () => ref.invalidate(subscriptionsProvider),
+            onRetry: () => retrySubscriptionData(ref),
           ),
         ),
         data: (subscriptions) => _HomeContent(
@@ -99,7 +100,8 @@ class _HomeContent extends StatelessWidget {
                 localeName: localeName,
               ),
             );
-            final largeText = MediaQuery.textScalerOf(context).scale(1) > 1.3;
+            final largeText =
+                MediaQuery.textScalerOf(context).scale(14) > 14 * 1.3;
             if (largeText || constraints.maxWidth < 340) {
               return Column(
                 children: [
@@ -141,12 +143,15 @@ class _HomeContent extends StatelessWidget {
             key: const Key('home-upcoming-list'),
             children: [
               for (final subscription in active.take(5))
-                _UpcomingSubscriptionCard(
-                  key: Key('home-upcoming-${subscription.id}'),
-                  subscription: subscription,
-                  currency: currency,
-                  localeName: localeName,
-                  today: today,
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: _UpcomingSubscriptionCard(
+                    key: Key('home-upcoming-${subscription.id}'),
+                    subscription: subscription,
+                    currency: currency,
+                    localeName: localeName,
+                    today: today,
+                  ),
                 ),
             ],
           ),

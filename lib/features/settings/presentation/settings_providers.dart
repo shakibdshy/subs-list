@@ -2,6 +2,7 @@ import 'package:drift_flutter/drift_flutter.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:subs_list/core/database/app_database.dart' hide AppSettings;
+import 'package:subs_list/core/errors/app_errors.dart';
 import 'package:subs_list/features/settings/data/drift_settings_repository.dart';
 import 'package:subs_list/features/settings/domain/app_settings.dart';
 import 'package:subs_list/features/settings/domain/currency.dart';
@@ -18,13 +19,19 @@ final appDatabaseProvider = Provider<AppDatabase>((ref) {
         onResult: (result) {
           if (result.chosenImplementation ==
               WasmStorageImplementation.inMemory) {
-            throw StateError('Persistent browser storage is unavailable.');
+            throw const StorageUnavailableException();
           }
         },
       ),
     ),
   );
-  ref.onDispose(database.close);
+  ref.onDispose(() async {
+    try {
+      await database.close();
+    } catch (_) {
+      // A failed or already-closed database must not block disposal/retry.
+    }
+  });
   return database;
 });
 

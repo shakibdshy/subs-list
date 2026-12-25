@@ -79,6 +79,8 @@ class WindowClassRegistrar {
  private:
   WindowClassRegistrar() = default;
 
+  HBRUSH background_brush_ = nullptr;
+
   static WindowClassRegistrar* instance_;
 
   bool class_registered_ = false;
@@ -97,7 +99,8 @@ const wchar_t* WindowClassRegistrar::GetWindowClass() {
     window_class.hInstance = GetModuleHandle(nullptr);
     window_class.hIcon =
         LoadIcon(window_class.hInstance, MAKEINTRESOURCE(IDI_APP_ICON));
-    window_class.hbrBackground = CreateSolidBrush(RGB(0x0F, 0x76, 0x6E));
+    background_brush_ = CreateSolidBrush(RGB(0x0F, 0x76, 0x6E));
+    window_class.hbrBackground = background_brush_;
     window_class.lpszMenuName = nullptr;
     window_class.lpfnWndProc = Win32Window::WndProc;
     RegisterClass(&window_class);
@@ -108,6 +111,10 @@ const wchar_t* WindowClassRegistrar::GetWindowClass() {
 
 void WindowClassRegistrar::UnregisterWindowClass() {
   UnregisterClass(kWindowClassName, nullptr);
+  if (background_brush_) {
+    DeleteObject(background_brush_);
+    background_brush_ = nullptr;
+  }
   class_registered_ = false;
 }
 

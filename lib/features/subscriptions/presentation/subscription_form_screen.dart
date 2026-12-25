@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:subs_list/app/retry_providers.dart';
 import 'package:subs_list/core/formatting/calendar_date.dart';
 import 'package:subs_list/core/formatting/money_formatter.dart';
 import 'package:subs_list/core/notifications/reminder_permission_flow.dart';
@@ -188,263 +189,270 @@ class _SubscriptionFormScreenState
         ],
       ),
       body: SafeArea(
-        child: Form(
-          key: _formKey,
-          child: ListView(
-            padding: const EdgeInsets.all(24),
-            children: [
-              TextFormField(
-                key: const Key('add-subscription-name'),
-                controller: _nameController,
-                textInputAction: TextInputAction.next,
-                decoration: const InputDecoration(
-                  labelText: 'Name',
-                  border: OutlineInputBorder(),
-                ),
-                validator: validateSubscriptionName,
-              ),
-              const SizedBox(height: 16),
-              TextFormField(
-                key: const Key('add-subscription-price'),
-                controller: _priceController,
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
-                ),
-                decoration: InputDecoration(
-                  labelText: 'Price',
-                  helperText: 'In ${currency.code}',
-                  prefixText: '${currency.symbol} ',
-                  border: const OutlineInputBorder(),
-                ),
-                validator: (value) {
-                  return parsePriceInput(
-                    input: value ?? '',
-                    currency: currency,
-                    localeName: _localeName,
-                  ).error;
-                },
-              ),
-              const SizedBox(height: 16),
-              DropdownButtonFormField<BillingCyclePreset>(
-                key: const Key('add-subscription-cycle'),
-                isExpanded: true,
-                initialValue: _cyclePreset,
-                decoration: const InputDecoration(
-                  labelText: 'Billing Cycle',
-                  border: OutlineInputBorder(),
-                ),
-                items: [
-                  for (final preset in BillingCyclePreset.values)
-                    DropdownMenuItem(value: preset, child: Text(preset.label)),
-                ],
-                onChanged: (value) {
-                  if (value == null) return;
-                  setState(() => _cyclePreset = value);
-                },
-              ),
-              if (_cyclePreset == BillingCyclePreset.custom) ...[
-                const SizedBox(height: 16),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: TextFormField(
-                        key: const Key('add-subscription-custom-count'),
-                        controller: _customCountController,
-                        keyboardType: TextInputType.number,
-                        decoration: const InputDecoration(
-                          labelText: 'Every',
-                          border: OutlineInputBorder(),
-                        ),
-                        validator: (value) => validateCycleCount(
-                          int.tryParse(value?.trim() ?? ''),
-                        ),
-                      ),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 720),
+            child: Form(
+              key: _formKey,
+              child: ListView(
+                padding: const EdgeInsets.all(24),
+                children: [
+                  TextFormField(
+                    key: const Key('add-subscription-name'),
+                    controller: _nameController,
+                    textInputAction: TextInputAction.next,
+                    decoration: const InputDecoration(
+                      labelText: 'Name',
+                      border: OutlineInputBorder(),
                     ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: DropdownButtonFormField<BillingCycleUnit>(
-                        key: const Key('add-subscription-custom-unit'),
-                isExpanded: true,
-                        initialValue: _customUnit,
-                        decoration: const InputDecoration(
-                          labelText: 'Unit',
-                          border: OutlineInputBorder(),
+                    validator: validateSubscriptionName,
+                  ),
+                  const SizedBox(height: 16),
+                  TextFormField(
+                    key: const Key('add-subscription-price'),
+                    controller: _priceController,
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    decoration: InputDecoration(
+                      labelText: 'Price',
+                      helperText: 'In ${currency.code}',
+                      prefixText: '${currency.symbol} ',
+                      border: const OutlineInputBorder(),
+                    ),
+                    validator: (value) {
+                      return parsePriceInput(
+                        input: value ?? '',
+                        currency: currency,
+                        localeName: _localeName,
+                      ).error;
+                    },
+                  ),
+                  const SizedBox(height: 16),
+                  DropdownButtonFormField<BillingCyclePreset>(
+                    key: const Key('add-subscription-cycle'),
+                    isExpanded: true,
+                    initialValue: _cyclePreset,
+                    decoration: const InputDecoration(
+                      labelText: 'Billing Cycle',
+                      border: OutlineInputBorder(),
+                    ),
+                    items: [
+                      for (final preset in BillingCyclePreset.values)
+                        DropdownMenuItem(
+                          value: preset,
+                          child: Text(preset.label),
                         ),
-                        items: [
-                          for (final unit in BillingCycleUnit.values.where(
-                            isCustomBillingCycleUnitAllowed,
-                          ))
-                            DropdownMenuItem(
-                              value: unit,
-                              child: Text(unit.pluralLabel),
+                    ],
+                    onChanged: (value) {
+                      if (value == null) return;
+                      setState(() => _cyclePreset = value);
+                    },
+                  ),
+                  if (_cyclePreset == BillingCyclePreset.custom) ...[
+                    const SizedBox(height: 16),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: TextFormField(
+                            key: const Key('add-subscription-custom-count'),
+                            controller: _customCountController,
+                            keyboardType: TextInputType.number,
+                            decoration: const InputDecoration(
+                              labelText: 'Every',
+                              border: OutlineInputBorder(),
                             ),
-                        ],
-                        onChanged: (value) {
-                          if (value == null) return;
-                          setState(() => _customUnit = value);
-                        },
-                      ),
+                            validator: (value) => validateCycleCount(
+                              int.tryParse(value?.trim() ?? ''),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: DropdownButtonFormField<BillingCycleUnit>(
+                            key: const Key('add-subscription-custom-unit'),
+                            isExpanded: true,
+                            initialValue: _customUnit,
+                            decoration: const InputDecoration(
+                              labelText: 'Unit',
+                              border: OutlineInputBorder(),
+                            ),
+                            items: [
+                              for (final unit in BillingCycleUnit.values.where(
+                                isCustomBillingCycleUnitAllowed,
+                              ))
+                                DropdownMenuItem(
+                                  value: unit,
+                                  child: Text(unit.pluralLabel),
+                                ),
+                            ],
+                            onChanged: (value) {
+                              if (value == null) return;
+                              setState(() => _customUnit = value);
+                            },
+                          ),
+                        ),
+                      ],
                     ),
                   ],
-                ),
-              ],
-              if (_isEditing) ...[
-                const SizedBox(height: 16),
-                DropdownButtonFormField<SubscriptionStatus>(
-                  key: const Key('edit-subscription-status'),
-                isExpanded: true,
-                  initialValue: _status,
-                  decoration: const InputDecoration(
-                    labelText: 'Status',
-                    border: OutlineInputBorder(),
-                  ),
-                  items: [
-                    for (final status in SubscriptionStatus.values)
-                      DropdownMenuItem(
-                        value: status,
-                        child: Text(status.label),
+                  if (_isEditing) ...[
+                    const SizedBox(height: 16),
+                    DropdownButtonFormField<SubscriptionStatus>(
+                      key: const Key('edit-subscription-status'),
+                      isExpanded: true,
+                      initialValue: _status,
+                      decoration: const InputDecoration(
+                        labelText: 'Status',
+                        border: OutlineInputBorder(),
                       ),
-                  ],
-                  onChanged: (value) {
-                    if (value == null) return;
-                    setState(() {
-                      _status = value;
-                      if (_status == SubscriptionStatus.canceled) {
-                        _nextRenewalDate = null;
-                        _dateError = null;
-                      }
-                    });
-                  },
-                ),
-              ],
-              const SizedBox(height: 16),
-              if (_status == SubscriptionStatus.canceled)
-                Text(
-                  'No Next Renewal Date while Canceled.',
-                  style: theme.textTheme.bodyMedium,
-                )
-              else ...[
-                OutlinedButton(
-                  key: const Key('add-subscription-date'),
-                  style: OutlinedButton.styleFrom(
-                    alignment: Alignment.centerLeft,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 16,
+                      items: [
+                        for (final status in SubscriptionStatus.values)
+                          DropdownMenuItem(
+                            value: status,
+                            child: Text(status.label),
+                          ),
+                      ],
+                      onChanged: (value) {
+                        if (value == null) return;
+                        setState(() {
+                          _status = value;
+                          if (_status == SubscriptionStatus.canceled) {
+                            _nextRenewalDate = null;
+                            _dateError = null;
+                          }
+                        });
+                      },
                     ),
-                  ),
-                  onPressed: _isSaving ? null : _pickNextRenewalDate,
-                  child: Row(
-                    children: [
-                      const Icon(Icons.calendar_today_outlined, size: 20),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Text(
-                          _nextRenewalDate == null
-                              ? 'Select Next Renewal Date'
-                              : MaterialLocalizations.of(
-                                  context,
-                                ).formatMediumDate(_nextRenewalDate!),
+                  ],
+                  const SizedBox(height: 16),
+                  if (_status == SubscriptionStatus.canceled)
+                    Text(
+                      'No Next Renewal Date while Canceled.',
+                      style: theme.textTheme.bodyMedium,
+                    )
+                  else ...[
+                    OutlinedButton(
+                      key: const Key('add-subscription-date'),
+                      style: OutlinedButton.styleFrom(
+                        alignment: Alignment.centerLeft,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 16,
                         ),
                       ),
-                      const Icon(Icons.expand_more),
+                      onPressed: _isSaving ? null : _pickNextRenewalDate,
+                      child: Row(
+                        children: [
+                          const Icon(Icons.calendar_today_outlined, size: 20),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Text(
+                              _nextRenewalDate == null
+                                  ? 'Select Next Renewal Date'
+                                  : MaterialLocalizations.of(context)
+                                        .formatMediumDate(_nextRenewalDate!),
+                            ),
+                          ),
+                          const Icon(Icons.expand_more),
+                        ],
+                      ),
+                    ),
+                    if (_dateError != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 8, left: 12),
+                        child: Text(
+                          _dateError!,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.error,
+                          ),
+                        ),
+                      ),
+                  ],
+                  const SizedBox(height: 16),
+                  TextFormField(
+                    key: const Key('add-subscription-category'),
+                    controller: _categoryController,
+                    decoration: const InputDecoration(
+                      labelText: 'Category',
+                      helperText: 'Optional',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final suggestion in categorySuggestions)
+                        ActionChip(
+                          key: Key('category-suggestion-$suggestion'),
+                          label: Text(suggestion),
+                          onPressed: _isSaving
+                              ? null
+                              : () => setState(
+                                  () => _categoryController.text = suggestion,
+                                ),
+                        ),
                     ],
                   ),
-                ),
-                if (_dateError != null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 8, left: 12),
-                    child: Text(
-                      _dateError!,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.error,
-                      ),
+                  const SizedBox(height: 16),
+                  TextFormField(
+                    key: const Key('add-subscription-notes'),
+                    controller: _notesController,
+                    maxLines: 3,
+                    decoration: const InputDecoration(
+                      labelText: 'Notes',
+                      helperText: 'Optional',
+                      border: OutlineInputBorder(),
                     ),
+                    validator: validateNotes,
                   ),
-              ],
-              const SizedBox(height: 16),
-              TextFormField(
-                key: const Key('add-subscription-category'),
-                controller: _categoryController,
-                decoration: const InputDecoration(
-                  labelText: 'Category',
-                  helperText: 'Optional',
-                  border: OutlineInputBorder(),
-                ),
-              ),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (final suggestion in categorySuggestions)
-                    ActionChip(
-                      key: Key('category-suggestion-$suggestion'),
-                      label: Text(suggestion),
-                      onPressed: _isSaving
+                  const SizedBox(height: 16),
+                  SwitchListTile(
+                    key: const Key('add-subscription-reminder-enabled'),
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Reminder'),
+                    subtitle: const Text('Notify me before renewal'),
+                    value: _reminderEnabled,
+                    onChanged: _isSaving
+                        ? null
+                        : (value) => setState(() => _reminderEnabled = value),
+                  ),
+                  if (_reminderEnabled) ...[
+                    const SizedBox(height: 8),
+                    DropdownButtonFormField<int>(
+                      key: const Key('add-subscription-reminder-days'),
+                      isExpanded: true,
+                      initialValue: _reminderDaysBefore,
+                      decoration: InputDecoration(
+                        labelText: 'Reminder Lead Time',
+                        helperText: reminderLeadTimeLabel(_reminderDaysBefore),
+                        border: const OutlineInputBorder(),
+                      ),
+                      items: [
+                        for (
+                          var days = SettingsDefaults.minReminderDays;
+                          days <= SettingsDefaults.maxReminderDays;
+                          days++
+                        )
+                          DropdownMenuItem(
+                            key: Key('subscription-reminder-days-$days'),
+                            value: days,
+                            child: Text('$days'),
+                          ),
+                      ],
+                      onChanged: _isSaving
                           ? null
-                          : () => setState(
-                              () => _categoryController.text = suggestion,
-                            ),
+                          : (value) {
+                              if (value == null) return;
+                              setState(() => _reminderDaysBefore = value);
+                            },
                     ),
+                  ],
                 ],
               ),
-              const SizedBox(height: 16),
-              TextFormField(
-                key: const Key('add-subscription-notes'),
-                controller: _notesController,
-                maxLines: 3,
-                decoration: const InputDecoration(
-                  labelText: 'Notes',
-                  helperText: 'Optional',
-                  border: OutlineInputBorder(),
-                ),
-                validator: validateNotes,
-              ),
-              const SizedBox(height: 16),
-              SwitchListTile(
-                key: const Key('add-subscription-reminder-enabled'),
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Reminder'),
-                subtitle: const Text('Notify me before renewal'),
-                value: _reminderEnabled,
-                onChanged: _isSaving
-                    ? null
-                    : (value) => setState(() => _reminderEnabled = value),
-              ),
-              if (_reminderEnabled) ...[
-                const SizedBox(height: 8),
-                DropdownButtonFormField<int>(
-                  key: const Key('add-subscription-reminder-days'),
-                isExpanded: true,
-                  initialValue: _reminderDaysBefore,
-                  decoration: InputDecoration(
-                    labelText: 'Reminder Lead Time',
-                    helperText: reminderLeadTimeLabel(_reminderDaysBefore),
-                    border: const OutlineInputBorder(),
-                  ),
-                  items: [
-                    for (
-                      var days = SettingsDefaults.minReminderDays;
-                      days <= SettingsDefaults.maxReminderDays;
-                      days++
-                    )
-                      DropdownMenuItem(
-                        key: Key('subscription-reminder-days-$days'),
-                        value: days,
-                        child: Text('$days'),
-                      ),
-                  ],
-                  onChanged: _isSaving
-                      ? null
-                      : (value) {
-                          if (value == null) return;
-                          setState(() => _reminderDaysBefore = value);
-                        },
-                ),
-              ],
-            ],
+            ),
           ),
         ),
       ),
@@ -530,6 +538,10 @@ class _SubscriptionFormScreenState
         if (result == ReminderPermissionResult.denied ||
             result == ReminderPermissionResult.alreadyDenied) {
           showReminderDeniedNotice(context);
+        } else if (result == ReminderPermissionResult.failed) {
+          showReminderPermissionFailedNotice(context);
+        } else if (result == ReminderPermissionResult.notSupported) {
+          showInAppRemindersNotice(context);
         }
       } else {
         await syncController.sync(subscriptionId: saved.id);
@@ -565,16 +577,17 @@ class EditSubscriptionScreen extends ConsumerWidget {
     );
 
     return subscriptionAsync.when(
-      loading: () => const Scaffold(
-        body: LoadingView(label: 'Loading Subscription'),
-      ),
+      loading: () =>
+          const Scaffold(body: LoadingView(label: 'Loading Subscription')),
       error: (error, stackTrace) => Scaffold(
         appBar: AppBar(title: const Text('Edit Subscription')),
         body: Center(
           child: LoadErrorView(
             title: "Subs List couldn't load this Subscription.",
-            onRetry: () =>
-                ref.invalidate(subscriptionByIdProvider(subscriptionId)),
+            onRetry: () {
+              retrySubscriptionData(ref);
+              ref.invalidate(subscriptionByIdProvider(subscriptionId));
+            },
           ),
         ),
       ),
