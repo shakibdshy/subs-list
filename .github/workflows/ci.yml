@@ -23,8 +23,8 @@ jobs:
       - run: flutter analyze
       - run: flutter test
 
-  build-web-and-android:
-    name: Build web and Android
+  build-web:
+    name: Build web
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -35,6 +35,18 @@ jobs:
           cache: true
       - run: flutter pub get
       - run: flutter build web --release --no-web-resources-cdn
+
+  build-android:
+    name: Build Android
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.1'
+          channel: stable
+          cache: true
+      - run: flutter pub get
       - run: flutter build apk --debug
       - run: flutter build appbundle --release
 
