@@ -6,7 +6,7 @@ Date: 2026-12-25
 
 - [x] `flutter analyze` clean.
 - [x] `flutter test` green (185 tests covering domain, persistence, flows, reminders, accessibility, platform configuration).
-- [x] CI matrix green on commit `06c4a8b` (analyze/test, web + Android, macOS + iOS, Windows, Linux). On `7c65508` four of five jobs were green; the combined Android job ran out of runner disk after adding the release AAB build. Commit `6b65d6c` splits web and Android into separate jobs, but the GitHub Actions run for that commit could not start because of an account billing/spending-limit block (manual follow-up: resolve GitHub Actions billing, then rerun CI).
+- [x] CI matrix green on `milestone-1` (Build web, Build Android, Analyze and test, Build macOS and iOS, Build Windows, Build Linux). Web and Android were split into separate jobs after the combined job hit runner disk limits when adding the release AAB build; the GitHub Actions billing/spending-limit block was resolved and the rerun passed all six jobs.
 - [x] Release web build succeeds with local CanvasKit and bundled Roboto (`flutter build web --release --no-web-resources-cdn`) and includes SPA fallback (`web/_redirects`). Browser network check confirmed all requests are same-origin to `subs-list.pages.dev` (no gstatic/CDN requests).
 - [x] macOS release build succeeds; real notification gateway integration smoke test passes.
 - [x] iOS release build succeeds with `--no-codesign`.
