@@ -21,6 +21,7 @@ Future<TestApp> createTestApp({
   String defaultCurrencyCode = 'USD',
   String localeName = 'en_US',
   DateTime? today,
+  DateTime Function()? now,
 }) async {
   final database = AppDatabase(NativeDatabase.memory());
   final repository = DriftSettingsRepository(database);
@@ -35,7 +36,7 @@ Future<TestApp> createTestApp({
       deviceLocaleNameProvider.overrideWithValue(localeName),
       deviceLocaleCurrencyCodeProvider.overrideWithValue(defaultCurrencyCode),
       nowProvider.overrideWithValue(
-        () => today ?? DateTime(2026, 12, 24, 12),
+        now ?? () => today ?? DateTime(2026, 12, 24, 12),
       ),
     ],
   );

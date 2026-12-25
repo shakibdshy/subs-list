@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:subs_list/core/formatting/money_formatter.dart';
 import 'package:subs_list/core/widgets/load_error_view.dart';
@@ -6,6 +7,7 @@ import 'package:subs_list/features/settings/domain/currency.dart';
 import 'package:subs_list/features/settings/domain/reminder_lead_time.dart';
 import 'package:subs_list/features/settings/presentation/settings_providers.dart';
 import 'package:subs_list/features/subscriptions/domain/subscription.dart';
+import 'package:subs_list/features/subscriptions/domain/subscription_status.dart';
 import 'package:subs_list/features/subscriptions/presentation/subscriptions_providers.dart';
 
 class SubscriptionDetailScreen extends ConsumerWidget {
@@ -18,12 +20,25 @@ class SubscriptionDetailScreen extends ConsumerWidget {
     final subscriptionAsync = ref.watch(
       subscriptionByIdProvider(subscriptionId),
     );
+    final subscription = subscriptionAsync.value;
     final currency = ref.watch(baseCurrencyProvider);
     final localeName = ref.watch(deviceLocaleNameProvider);
 
     return Scaffold(
       key: const Key('subscription-detail-screen'),
-      appBar: AppBar(title: const Text('Subscription')),
+      appBar: AppBar(
+        title: const Text('Subscription'),
+        actions: [
+          if (subscription != null)
+            IconButton(
+              key: const Key('edit-subscription-button'),
+              tooltip: 'Edit Subscription',
+              icon: const Icon(Icons.edit_outlined),
+              onPressed: () =>
+                  context.push('/subscriptions/${subscription.id}/edit'),
+            ),
+        ],
+      ),
       body: subscriptionAsync.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (error, stackTrace) => Center(
@@ -107,7 +122,150 @@ class _SubscriptionDetails extends StatelessWidget {
               _DetailRow(label: 'Notes', value: subscription.notes ?? '—'),
             ],
           ),
+          const SizedBox(height: 24),
+          _SubscriptionActions(subscription: subscription),
         ],
+      ),
+    );
+  }
+}
+
+class _SubscriptionActions extends ConsumerWidget {
+  const _SubscriptionActions({required this.subscription});
+
+  final Subscription subscription;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final isCanceled = subscription.status == SubscriptionStatus.canceled;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (subscription.status == SubscriptionStatus.active)
+          FilledButton.tonalIcon(
+            key: const Key('pause-subscription-button'),
+            onPressed: () => _runAction(
+              context,
+              () => ref
+                  .read(subscriptionRepositoryProvider)
+                  .pause(subscription.id),
+            ),
+            icon: const Icon(Icons.pause_outlined),
+            label: const Text('Pause Subscription'),
+          ),
+        if (subscription.status == SubscriptionStatus.paused)
+          FilledButton.tonalIcon(
+            key: const Key('resume-subscription-button'),
+            onPressed: () => _runAction(
+              context,
+              () => ref
+                  .read(subscriptionRepositoryProvider)
+                  .resume(subscription.id),
+            ),
+            icon: const Icon(Icons.play_arrow_outlined),
+            label: const Text('Resume Subscription'),
+          ),
+        if (!isCanceled) ...[
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            key: const Key('cancel-subscription-button'),
+            onPressed: () => _confirmCancel(context, ref),
+            icon: const Icon(Icons.block_outlined),
+            label: const Text('Mark canceled'),
+          ),
+        ],
+        const SizedBox(height: 12),
+        OutlinedButton.icon(
+          key: const Key('delete-subscription-button'),
+          onPressed: () => _confirmDelete(context, ref),
+          icon: const Icon(Icons.delete_outline),
+          label: const Text('Delete Subscription'),
+        ),
+      ],
+    );
+  }
+
+  Future<void> _confirmCancel(BuildContext context, WidgetRef ref) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Mark Subscription canceled?'),
+        content: const Text(
+          'This removes its Next Renewal Date and stops its schedule. You can '
+          'reactivate it by editing and choosing a new Next Renewal Date.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            key: const Key('confirm-cancel-subscription'),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Mark canceled'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !context.mounted) return;
+    await _runAction(
+      context,
+      () => ref.read(subscriptionRepositoryProvider).cancel(subscription.id),
+    );
+  }
+
+  Future<void> _confirmDelete(BuildContext context, WidgetRef ref) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Delete Subscription?'),
+        content: const Text(
+          'This permanently removes the Subscription and cannot be undone.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            key: const Key('confirm-delete-subscription'),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !context.mounted) return;
+
+    try {
+      await ref.read(subscriptionRepositoryProvider).delete(subscription.id);
+      if (!context.mounted) return;
+      context.go('/subscriptions');
+    } catch (_) {
+      if (!context.mounted) return;
+      _showError(context);
+    }
+  }
+
+  Future<void> _runAction(
+    BuildContext context,
+    Future<Object?> Function() action,
+  ) async {
+    try {
+      await action();
+    } catch (_) {
+      if (!context.mounted) return;
+      _showError(context);
+    }
+  }
+
+  void _showError(BuildContext context) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Could not update the Subscription. Please try again.'),
       ),
     );
   }

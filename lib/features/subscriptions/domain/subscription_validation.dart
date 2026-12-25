@@ -4,6 +4,7 @@ import 'package:subs_list/features/settings/domain/app_settings.dart';
 import 'package:subs_list/features/settings/domain/currency.dart';
 import 'package:subs_list/features/subscriptions/domain/billing_cycle.dart';
 import 'package:subs_list/features/subscriptions/domain/subscription.dart';
+import 'package:subs_list/features/subscriptions/domain/subscription_status.dart';
 
 abstract final class SubscriptionLimits {
   static const maxNameLength = 100;
@@ -196,10 +197,12 @@ void validateSubscriptionDraft(
     error ??= 'Enter a smaller price.';
   }
   error ??= validateCycleCount(draft.billingCycle.count);
-  error ??= validateNextRenewalDate(
-    date: draft.nextRenewalDate,
-    today: today,
-  );
+  if (draft.status != SubscriptionStatus.canceled) {
+    error ??= validateNextRenewalDate(
+      date: draft.nextRenewalDate,
+      today: today,
+    );
+  }
   if (draft.reminderDaysBefore < SettingsDefaults.minReminderDays ||
       draft.reminderDaysBefore > SettingsDefaults.maxReminderDays) {
     error ??=

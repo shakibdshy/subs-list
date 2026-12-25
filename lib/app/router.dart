@@ -2,8 +2,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:subs_list/app/app_destinations.dart';
 import 'package:subs_list/app/app_shell.dart';
-import 'package:subs_list/features/subscriptions/presentation/add_subscription_screen.dart';
 import 'package:subs_list/features/subscriptions/presentation/subscription_detail_screen.dart';
+import 'package:subs_list/features/subscriptions/presentation/subscription_form_screen.dart';
 
 final appRouterProvider = Provider<GoRouter>((ref) {
   final router = createAppRouter();
@@ -17,7 +17,13 @@ GoRouter createAppRouter() {
     routes: [
       GoRoute(
         path: '/subscriptions/new',
-        builder: (context, state) => const AddSubscriptionScreen(),
+        builder: (context, state) => const SubscriptionFormScreen(),
+      ),
+      GoRoute(
+        path: '/subscriptions/:id/edit',
+        builder: (context, state) => EditSubscriptionScreen(
+          subscriptionId: state.pathParameters['id']!,
+        ),
       ),
       GoRoute(
         path: '/subscriptions/:id',

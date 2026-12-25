@@ -5,6 +5,7 @@ import 'package:subs_list/app/startup_screens.dart';
 import 'package:subs_list/app/theme.dart';
 import 'package:subs_list/features/onboarding/presentation/onboarding_screen.dart';
 import 'package:subs_list/features/settings/presentation/settings_providers.dart';
+import 'package:subs_list/features/subscriptions/presentation/subscription_lifecycle_host.dart';
 
 class SubsListApp extends ConsumerWidget {
   const SubsListApp({super.key});
@@ -44,6 +45,11 @@ class SubsListApp extends ConsumerWidget {
           darkTheme: SubsListTheme.dark,
           themeMode: themeMode,
           routerConfig: ref.watch(appRouterProvider),
+          builder: (context, child) {
+            return SubscriptionLifecycleHost(
+              child: child ?? const SizedBox.shrink(),
+            );
+          },
         );
       },
     );

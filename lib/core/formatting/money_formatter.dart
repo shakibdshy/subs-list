@@ -17,3 +17,13 @@ String formatMoney({
     decimalDigits: currency.decimalDigits,
   ).format(value);
 }
+
+String formatMinorUnitsForInput(int minorUnits, Currency currency) {
+  final digits = currency.decimalDigits;
+  if (digits == 0) return minorUnits.toString();
+
+  final scale = math.pow(10, digits).toInt();
+  final whole = minorUnits ~/ scale;
+  final fraction = (minorUnits % scale).toString().padLeft(digits, '0');
+  return '$whole.$fraction';
+}

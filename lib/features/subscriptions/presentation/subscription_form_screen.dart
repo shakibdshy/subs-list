@@ -2,12 +2,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:subs_list/core/formatting/calendar_date.dart';
+import 'package:subs_list/core/formatting/money_formatter.dart';
 import 'package:subs_list/core/time/clock_providers.dart';
+import 'package:subs_list/core/widgets/load_error_view.dart';
 import 'package:subs_list/features/settings/domain/app_settings.dart';
 import 'package:subs_list/features/settings/domain/currency.dart';
 import 'package:subs_list/features/settings/presentation/settings_providers.dart';
 import 'package:subs_list/features/subscriptions/domain/billing_cycle.dart';
 import 'package:subs_list/features/subscriptions/domain/subscription.dart';
+import 'package:subs_list/features/subscriptions/domain/subscription_status.dart';
 import 'package:subs_list/features/subscriptions/domain/subscription_validation.dart';
 import 'package:subs_list/features/subscriptions/presentation/subscriptions_providers.dart';
 
@@ -19,15 +22,18 @@ const _categorySuggestions = [
   'Other',
 ];
 
-class AddSubscriptionScreen extends ConsumerStatefulWidget {
-  const AddSubscriptionScreen({super.key});
+class SubscriptionFormScreen extends ConsumerStatefulWidget {
+  const SubscriptionFormScreen({this.existing, super.key});
+
+  final Subscription? existing;
 
   @override
-  ConsumerState<AddSubscriptionScreen> createState() =>
-      _AddSubscriptionScreenState();
+  ConsumerState<SubscriptionFormScreen> createState() =>
+      _SubscriptionFormScreenState();
 }
 
-class _AddSubscriptionScreenState extends ConsumerState<AddSubscriptionScreen> {
+class _SubscriptionFormScreenState
+    extends ConsumerState<SubscriptionFormScreen> {
   final _formKey = GlobalKey<FormState>();
   final _nameController = TextEditingController();
   final _priceController = TextEditingController();
@@ -37,9 +43,34 @@ class _AddSubscriptionScreenState extends ConsumerState<AddSubscriptionScreen> {
 
   BillingCyclePreset _cyclePreset = BillingCyclePreset.monthly;
   BillingCycleUnit _customUnit = BillingCycleUnit.month;
+  SubscriptionStatus _status = SubscriptionStatus.active;
   DateTime? _nextRenewalDate;
   String? _dateError;
   bool _isSaving = false;
+
+  bool get _isEditing => widget.existing != null;
+
+  @override
+  void initState() {
+    super.initState();
+    final existing = widget.existing;
+    if (existing == null) return;
+
+    _nameController.text = existing.name;
+    _priceController.text = _initialPriceText(existing);
+    _categoryController.text = existing.category ?? '';
+    _notesController.text = existing.notes ?? '';
+    _status = existing.status;
+    _nextRenewalDate = existing.nextRenewalDate;
+
+    _cyclePreset = _presetFor(existing.billingCycle);
+    if (_cyclePreset == BillingCyclePreset.custom) {
+      _customCountController.text = existing.billingCycle.count.toString();
+      _customUnit = isCustomBillingCycleUnitAllowed(existing.billingCycle.unit)
+          ? existing.billingCycle.unit
+          : BillingCycleUnit.month;
+    }
+  }
 
   @override
   void dispose() {
@@ -54,6 +85,26 @@ class _AddSubscriptionScreenState extends ConsumerState<AddSubscriptionScreen> {
   Currency get _currency => ref.read(baseCurrencyProvider);
 
   String get _localeName => ref.read(deviceLocaleNameProvider);
+
+  String _initialPriceText(Subscription existing) {
+    final raw = formatMinorUnitsForInput(existing.priceMinor, _currency);
+    final decimalSeparator = decimalSeparatorForLocale(_localeName);
+    return decimalSeparator == '.'
+        ? raw
+        : raw.replaceAll('.', decimalSeparator);
+  }
+
+  BillingCyclePreset _presetFor(BillingCycle cycle) {
+    for (final preset in BillingCyclePreset.values) {
+      final presetCycle = preset.cycle;
+      if (presetCycle != null &&
+          presetCycle.count == cycle.count &&
+          presetCycle.unit == cycle.unit) {
+        return preset;
+      }
+    }
+    return BillingCyclePreset.custom;
+  }
 
   BillingCycle get _selectedCycle {
     if (_cyclePreset != BillingCyclePreset.custom) {
@@ -87,14 +138,18 @@ class _AddSubscriptionScreenState extends ConsumerState<AddSubscriptionScreen> {
     final categorySuggestions = _categorySuggestionsFor(existingSubscriptions);
 
     return Scaffold(
-      key: const Key('add-subscription-screen'),
+      key: Key(
+        _isEditing ? 'edit-subscription-screen' : 'add-subscription-screen',
+      ),
       appBar: AppBar(
-        title: const Text('Add Subscription'),
+        title: Text(_isEditing ? 'Edit Subscription' : 'Add Subscription'),
         actions: [
           Padding(
             padding: const EdgeInsets.only(right: 8),
             child: TextButton(
-              key: const Key('add-subscription-save'),
+              key: Key(
+                _isEditing ? 'edit-subscription-save' : 'add-subscription-save',
+              ),
               onPressed: _isSaving ? null : _submit,
               child: const Text('Save'),
             ),
@@ -201,44 +256,79 @@ class _AddSubscriptionScreenState extends ConsumerState<AddSubscriptionScreen> {
                   ],
                 ),
               ],
+              if (_isEditing) ...[
+                const SizedBox(height: 16),
+                DropdownButtonFormField<SubscriptionStatus>(
+                  key: const Key('edit-subscription-status'),
+                  initialValue: _status,
+                  decoration: const InputDecoration(
+                    labelText: 'Status',
+                    border: OutlineInputBorder(),
+                  ),
+                  items: [
+                    for (final status in SubscriptionStatus.values)
+                      DropdownMenuItem(
+                        value: status,
+                        child: Text(status.label),
+                      ),
+                  ],
+                  onChanged: (value) {
+                    if (value == null) return;
+                    setState(() {
+                      _status = value;
+                      if (_status == SubscriptionStatus.canceled) {
+                        _nextRenewalDate = null;
+                        _dateError = null;
+                      }
+                    });
+                  },
+                ),
+              ],
               const SizedBox(height: 16),
-              OutlinedButton(
-                key: const Key('add-subscription-date'),
-                style: OutlinedButton.styleFrom(
-                  alignment: Alignment.centerLeft,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 16,
+              if (_status == SubscriptionStatus.canceled)
+                Text(
+                  'No Next Renewal Date while Canceled.',
+                  style: theme.textTheme.bodyMedium,
+                )
+              else ...[
+                OutlinedButton(
+                  key: const Key('add-subscription-date'),
+                  style: OutlinedButton.styleFrom(
+                    alignment: Alignment.centerLeft,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 16,
+                    ),
+                  ),
+                  onPressed: _isSaving ? null : _pickNextRenewalDate,
+                  child: Row(
+                    children: [
+                      const Icon(Icons.calendar_today_outlined, size: 20),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          _nextRenewalDate == null
+                              ? 'Select Next Renewal Date'
+                              : MaterialLocalizations.of(
+                                  context,
+                                ).formatMediumDate(_nextRenewalDate!),
+                        ),
+                      ),
+                      const Icon(Icons.expand_more),
+                    ],
                   ),
                 ),
-                onPressed: _isSaving ? null : _pickNextRenewalDate,
-                child: Row(
-                  children: [
-                    const Icon(Icons.calendar_today_outlined, size: 20),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        _nextRenewalDate == null
-                            ? 'Select Next Renewal Date'
-                            : MaterialLocalizations.of(
-                                context,
-                              ).formatMediumDate(_nextRenewalDate!),
+                if (_dateError != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8, left: 12),
+                    child: Text(
+                      _dateError!,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.error,
                       ),
                     ),
-                    const Icon(Icons.expand_more),
-                  ],
-                ),
-              ),
-              if (_dateError != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: 8, left: 12),
-                  child: Text(
-                    _dateError!,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.error,
-                    ),
                   ),
-                ),
+              ],
               const SizedBox(height: 16),
               TextFormField(
                 key: const Key('add-subscription-category'),
@@ -309,10 +399,9 @@ class _AddSubscriptionScreenState extends ConsumerState<AddSubscriptionScreen> {
     if (_isSaving) return;
 
     final today = dateOnly(ref.read(nowProvider)());
-    final dateError = validateNextRenewalDate(
-      date: _nextRenewalDate,
-      today: today,
-    );
+    final dateError = _status == SubscriptionStatus.canceled
+        ? null
+        : validateNextRenewalDate(date: _nextRenewalDate, today: today);
     setState(() => _dateError = dateError);
 
     final formValid = _formKey.currentState?.validate() ?? false;
@@ -327,25 +416,39 @@ class _AddSubscriptionScreenState extends ConsumerState<AddSubscriptionScreen> {
     if (!priceResult.isValid || priceResult.minorUnits == null) return;
 
     final settings = ref.read(appSettingsProvider).value;
+    final existing = widget.existing;
     final draft = SubscriptionDraft(
       name: normalizeName(_nameController.text),
       priceMinor: priceResult.minorUnits!,
       billingCycle: _selectedCycle,
-      nextRenewalDate: _nextRenewalDate!,
+      nextRenewalDate: _status == SubscriptionStatus.canceled
+          ? null
+          : _nextRenewalDate!,
       category: normalizeCategory(_categoryController.text),
-      reminderEnabled: true,
+      reminderEnabled: existing?.reminderEnabled ?? true,
       reminderDaysBefore:
-          settings?.defaultReminderDays ?? SettingsDefaults.defaultReminderDays,
+          existing?.reminderDaysBefore ??
+          settings?.defaultReminderDays ??
+          SettingsDefaults.defaultReminderDays,
       notes: normalizeNotes(_notesController.text),
+      status: _status,
     );
 
     setState(() => _isSaving = true);
 
     try {
-      await ref.read(subscriptionRepositoryProvider).create(draft);
-      if (!mounted) return;
-      FocusManager.instance.primaryFocus?.unfocus();
-      context.go('/subscriptions');
+      final repository = ref.read(subscriptionRepositoryProvider);
+      if (existing == null) {
+        await repository.create(draft);
+        if (!mounted) return;
+        FocusManager.instance.primaryFocus?.unfocus();
+        context.go('/subscriptions');
+      } else {
+        await repository.update(existing.id, draft);
+        if (!mounted) return;
+        FocusManager.instance.primaryFocus?.unfocus();
+        context.go('/subscriptions/${existing.id}');
+      }
     } catch (_) {
       if (!mounted) return;
       setState(() => _isSaving = false);
@@ -355,5 +458,42 @@ class _AddSubscriptionScreenState extends ConsumerState<AddSubscriptionScreen> {
         ),
       );
     }
+  }
+}
+
+class EditSubscriptionScreen extends ConsumerWidget {
+  const EditSubscriptionScreen({required this.subscriptionId, super.key});
+
+  final String subscriptionId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final subscriptionAsync = ref.watch(
+      subscriptionByIdProvider(subscriptionId),
+    );
+
+    return subscriptionAsync.when(
+      loading: () => const Scaffold(
+        body: Center(child: CircularProgressIndicator()),
+      ),
+      error: (error, stackTrace) => Scaffold(
+        appBar: AppBar(title: const Text('Edit Subscription')),
+        body: Center(
+          child: LoadErrorView(
+            onRetry: () =>
+                ref.invalidate(subscriptionByIdProvider(subscriptionId)),
+          ),
+        ),
+      ),
+      data: (subscription) {
+        if (subscription == null) {
+          return Scaffold(
+            appBar: AppBar(title: const Text('Edit Subscription')),
+            body: const Center(child: Text('Subscription not found.')),
+          );
+        }
+        return SubscriptionFormScreen(existing: subscription);
+      },
+    );
   }
 }
