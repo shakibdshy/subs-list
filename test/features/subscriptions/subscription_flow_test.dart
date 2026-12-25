@@ -54,8 +54,9 @@ void main() {
       expect(find.byKey(const Key('subscriptions-screen')), findsOneWidget);
       expect(find.byKey(const Key('subscriptions-empty-state')), findsNothing);
       expect(find.text('Netflix'), findsOneWidget);
-      expect(find.textContaining(r'$15.99'), findsOneWidget);
-      expect(find.textContaining('Monthly'), findsOneWidget);
+      expect(find.textContaining(r'$15.99'), findsWidgets);
+      expect(find.textContaining('Monthly'), findsWidgets);
+      expect(find.textContaining(r'Monthly Equivalent: $15.99'), findsOneWidget);
       expect(find.textContaining('Active'), findsOneWidget);
 
       await tester.tap(find.text('Netflix'));
@@ -68,6 +69,8 @@ void main() {
       expect(find.textContaining('Family plan'), findsOneWidget);
       expect(find.textContaining('7 days'), findsOneWidget);
       expect(find.textContaining('Active'), findsOneWidget);
+      expect(find.textContaining('Monthly Equivalent'), findsOneWidget);
+      expect(find.textContaining('Yearly Equivalent'), findsOneWidget);
     },
   );
 

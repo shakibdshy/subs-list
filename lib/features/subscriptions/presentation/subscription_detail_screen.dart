@@ -8,6 +8,7 @@ import 'package:subs_list/features/settings/domain/reminder_lead_time.dart';
 import 'package:subs_list/features/settings/presentation/settings_providers.dart';
 import 'package:subs_list/features/subscriptions/domain/subscription.dart';
 import 'package:subs_list/features/subscriptions/domain/subscription_status.dart';
+import 'package:subs_list/features/subscriptions/domain/subscription_totals.dart';
 import 'package:subs_list/features/subscriptions/presentation/subscriptions_providers.dart';
 
 class SubscriptionDetailScreen extends ConsumerWidget {
@@ -84,6 +85,16 @@ class _SubscriptionDetails extends StatelessWidget {
       currency: currency,
       localeName: localeName,
     );
+    final monthlyEquivalent = formatMoney(
+      minorUnits: SubscriptionTotals.monthlyEquivalentMinor(subscription),
+      currency: currency,
+      localeName: localeName,
+    );
+    final yearlyEquivalent = formatMoney(
+      minorUnits: SubscriptionTotals.yearlyEquivalentMinor(subscription),
+      currency: currency,
+      localeName: localeName,
+    );
     final anchorDate = localizations.formatMediumDate(
       subscription.anchorDate,
     );
@@ -115,6 +126,8 @@ class _SubscriptionDetails extends StatelessWidget {
                 label: 'Billing Cycle',
                 value: subscription.billingCycle.label,
               ),
+              _DetailRow(label: 'Monthly Equivalent', value: monthlyEquivalent),
+              _DetailRow(label: 'Yearly Equivalent', value: yearlyEquivalent),
               _DetailRow(label: 'Anchor Date', value: anchorDate),
               _DetailRow(label: 'Next Renewal Date', value: nextRenewalDate),
               _DetailRow(label: 'Status', value: subscription.status.label),

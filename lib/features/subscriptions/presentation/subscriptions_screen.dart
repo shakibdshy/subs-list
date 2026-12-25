@@ -6,6 +6,7 @@ import 'package:subs_list/core/widgets/load_error_view.dart';
 import 'package:subs_list/features/settings/domain/currency.dart';
 import 'package:subs_list/features/settings/presentation/settings_providers.dart';
 import 'package:subs_list/features/subscriptions/domain/subscription.dart';
+import 'package:subs_list/features/subscriptions/domain/subscription_totals.dart';
 import 'package:subs_list/features/subscriptions/presentation/subscriptions_providers.dart';
 
 class SubscriptionsScreen extends ConsumerWidget {
@@ -112,6 +113,11 @@ class _SubscriptionRow extends StatelessWidget {
       currency: currency,
       localeName: localeName,
     );
+    final monthlyEquivalent = formatMoney(
+      minorUnits: SubscriptionTotals.monthlyEquivalentMinor(subscription),
+      currency: currency,
+      localeName: localeName,
+    );
     final nextRenewal = subscription.nextRenewalDate == null
         ? '—'
         : MaterialLocalizations.of(
@@ -128,6 +134,7 @@ class _SubscriptionRow extends StatelessWidget {
             if (subscription.category != null)
               Text(subscription.category!, style: theme.textTheme.bodySmall),
             Text('$price · ${subscription.billingCycle.label}'),
+            Text('Monthly Equivalent: $monthlyEquivalent'),
             Text('Next renewal: $nextRenewal'),
           ],
         ),

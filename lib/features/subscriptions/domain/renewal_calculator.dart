@@ -16,6 +16,25 @@ class ResolvedSchedule {
 }
 
 abstract final class RenewalCalculator {
+  static bool isDueSoon({
+    required Subscription subscription,
+    required DateTime today,
+  }) {
+    if (!subscription.reminderEnabled) return false;
+    final next = subscription.nextRenewalDate;
+    if (next == null) return false;
+
+    final nextDate = dateOnly(next);
+    final todayDate = dateOnly(today);
+    final windowStart = DateTime(
+      nextDate.year,
+      nextDate.month,
+      nextDate.day - subscription.reminderDaysBefore,
+    );
+
+    return !todayDate.isBefore(windowStart) && !todayDate.isAfter(nextDate);
+  }
+
   static ResolvedSchedule resolveScheduleForUpdate({
     required Subscription existing,
     required BillingCycle cycle,
