@@ -119,6 +119,12 @@ void main() {
     );
     await _openSettings(tester, app);
 
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('settings-privacy-about')),
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('settings-privacy-about')));
     await tester.pumpAndSettle();
 

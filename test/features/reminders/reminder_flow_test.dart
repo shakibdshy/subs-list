@@ -1,0 +1,605 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:subs_list/core/notifications/notification_gateway.dart';
+import 'package:subs_list/features/settings/domain/app_settings.dart';
+import 'package:subs_list/features/settings/presentation/settings_providers.dart';
+import 'package:subs_list/features/subscriptions/domain/billing_cycle.dart';
+import 'package:subs_list/features/subscriptions/domain/subscription.dart';
+import 'package:subs_list/features/subscriptions/presentation/subscriptions_providers.dart';
+
+import '../../support/fake_notification_gateway.dart';
+import '../../support/test_app.dart';
+
+void main() {
+  testWidgets(
+    'persists reminder controls from Settings defaults and resyncs edits',
+    (tester) async {
+      setTestViewport(tester, const Size(390, 844));
+      final gateway = FakeNotificationGateway();
+      final app = await createTestApp(
+        settings: AppSettings.defaults(
+          baseCurrencyCode: 'USD',
+          onboardingComplete: true,
+        ).copyWith(defaultReminderDays: 7),
+        notificationGateway: gateway,
+      );
+
+      await pumpTestApp(tester, app);
+      await _openSubscriptions(tester);
+      await tester.tap(find.byKey(const Key('add-subscription-button')));
+      await tester.pumpAndSettle();
+
+      await _fillAddForm(tester, name: 'Netflix', price: '15.99');
+      await _scrollToKey(
+        tester,
+        const Key('add-subscription-reminder-enabled'),
+      );
+      expect(
+        tester
+            .widget<SwitchListTile>(
+              find.byKey(const Key('add-subscription-reminder-enabled')),
+            )
+            .value,
+        isTrue,
+      );
+      await _scrollToKey(tester, const Key('add-subscription-reminder-days'));
+      expect(find.text('7 days before renewal'), findsOneWidget);
+
+      final callsBeforeCreate = gateway.scheduleCalls;
+      await tester.tap(find.byKey(const Key('add-subscription-save')));
+      await tester.pumpAndSettle();
+
+      expect(gateway.scheduleCalls, greaterThan(callsBeforeCreate));
+      expect(gateway.scheduled, isNotEmpty);
+      expect(gateway.scheduled.first.title, contains('Netflix'));
+
+      await tester.tap(find.text('Netflix'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('7 days before renewal'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('edit-subscription-button')));
+      await tester.pumpAndSettle();
+      await _scrollToKey(tester, const Key('add-subscription-reminder-days'));
+      await tester.tap(
+        find.byKey(const Key('add-subscription-reminder-days')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('2').last);
+      await tester.pumpAndSettle();
+
+      final callsBeforeEdit = gateway.scheduleCalls;
+      await tester.tap(find.byKey(const Key('edit-subscription-save')));
+      await tester.pumpAndSettle();
+
+      expect(gateway.scheduleCalls, greaterThan(callsBeforeEdit));
+      expect(find.textContaining('2 days before renewal'), findsOneWidget);
+      expect(gateway.scheduled.first.scheduledAt, DateTime(2027, 1, 22, 9));
+
+      await tester.tap(find.byKey(const Key('edit-subscription-button')));
+      await tester.pumpAndSettle();
+      await _scrollToKey(
+        tester,
+        const Key('add-subscription-reminder-enabled'),
+      );
+      await tester.tap(
+        find.byKey(const Key('add-subscription-reminder-enabled')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('edit-subscription-save')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Off'), findsOneWidget);
+      expect(gateway.scheduled, isEmpty);
+    },
+  );
+
+  testWidgets(
+    'shows the rationale once and grants permission on saving a reminder Subscription',
+    (tester) async {
+      setTestViewport(tester, const Size(390, 844));
+      final gateway = FakeNotificationGateway(
+        initialPermission: NotificationPermissionStatus.undetermined,
+        permissionAfterRequest: NotificationPermissionStatus.granted,
+      );
+      final app = await createTestApp(
+        settings: AppSettings.defaults(
+          baseCurrencyCode: 'USD',
+          onboardingComplete: true,
+        ),
+        notificationGateway: gateway,
+      );
+
+      await pumpTestApp(tester, app);
+      await _openSubscriptions(tester);
+      await tester.tap(find.byKey(const Key('add-subscription-button')));
+      await tester.pumpAndSettle();
+      await _fillAddForm(tester, name: 'Netflix', price: '15.99');
+      await tester.tap(find.byKey(const Key('add-subscription-save')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Turn on renewal reminders?'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('reminder-rationale-continue')));
+      await tester.pumpAndSettle();
+
+      expect(gateway.requestPermissionCalls, 1);
+      expect(find.byKey(const Key('subscriptions-screen')), findsOneWidget);
+      expect(find.text('Netflix'), findsOneWidget);
+      expect(gateway.scheduled, isNotEmpty);
+      expect(gateway.scheduled.first.title, contains('Netflix'));
+      final settings = await app.container
+          .read(settingsRepositoryProvider)
+          .loadOrCreate(defaultBaseCurrencyCode: 'USD');
+      expect(settings.notificationRationaleShown, isTrue);
+
+      await tester.tap(find.byKey(const Key('add-subscription-button')));
+      await tester.pumpAndSettle();
+      await _fillAddForm(tester, name: 'Gym', price: '25');
+      await tester.tap(find.byKey(const Key('add-subscription-save')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Turn on renewal reminders?'), findsNothing);
+      expect(gateway.requestPermissionCalls, 1);
+      expect(find.byKey(const Key('subscriptions-screen')), findsOneWidget);
+      expect(find.text('Gym'), findsOneWidget);
+    },
+  );
+
+  testWidgets('dismissing the rationale prevents future automatic prompts', (
+    tester,
+  ) async {
+    setTestViewport(tester, const Size(390, 844));
+    final gateway = FakeNotificationGateway(
+      initialPermission: NotificationPermissionStatus.undetermined,
+    );
+    final app = await createTestApp(
+      settings: AppSettings.defaults(
+        baseCurrencyCode: 'USD',
+        onboardingComplete: true,
+      ),
+      notificationGateway: gateway,
+    );
+
+    await pumpTestApp(tester, app);
+    await _openSubscriptions(tester);
+    await tester.tap(find.byKey(const Key('add-subscription-button')));
+    await tester.pumpAndSettle();
+    await _fillAddForm(tester, name: 'Netflix', price: '15.99');
+    await tester.tap(find.byKey(const Key('add-subscription-save')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Turn on renewal reminders?'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('reminder-rationale-not-now')));
+    await tester.pumpAndSettle();
+
+    expect(gateway.requestPermissionCalls, 0);
+    expect(gateway.scheduled, isEmpty);
+    expect(find.byKey(const Key('subscriptions-screen')), findsOneWidget);
+    final settings = await app.container
+        .read(settingsRepositoryProvider)
+        .loadOrCreate(defaultBaseCurrencyCode: 'USD');
+    expect(settings.notificationRationaleShown, isTrue);
+
+    await tester.tap(find.byKey(const Key('add-subscription-button')));
+    await tester.pumpAndSettle();
+    await _fillAddForm(tester, name: 'Gym', price: '25');
+    await tester.tap(find.byKey(const Key('add-subscription-save')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Turn on renewal reminders?'), findsNothing);
+    expect(gateway.requestPermissionCalls, 0);
+    expect(find.text('Gym'), findsOneWidget);
+  });
+
+  testWidgets(
+    'denied permission saves the Subscription and exposes recovery in Settings',
+    (tester) async {
+      setTestViewport(tester, const Size(390, 844));
+      final gateway = FakeNotificationGateway(
+        initialPermission: NotificationPermissionStatus.undetermined,
+        permissionAfterRequest: NotificationPermissionStatus.denied,
+      );
+      final app = await createTestApp(
+        settings: AppSettings.defaults(
+          baseCurrencyCode: 'USD',
+          onboardingComplete: true,
+        ),
+        notificationGateway: gateway,
+      );
+
+      await pumpTestApp(tester, app);
+      await _openSubscriptions(tester);
+      await tester.tap(find.byKey(const Key('add-subscription-button')));
+      await tester.pumpAndSettle();
+      await _fillAddForm(tester, name: 'Netflix', price: '15.99');
+      await tester.tap(find.byKey(const Key('add-subscription-save')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('reminder-rationale-continue')));
+      await tester.pumpAndSettle();
+
+      expect(gateway.requestPermissionCalls, 1);
+      expect(gateway.scheduled, isEmpty);
+      expect(find.byKey(const Key('subscriptions-screen')), findsOneWidget);
+      expect(find.text('Netflix'), findsOneWidget);
+      expect(find.textContaining('Notifications are off'), findsOneWidget);
+
+      await _openSettings(tester);
+      await _scrollToKey(
+        tester,
+        const Key('settings-notification-permission'),
+      );
+      expect(find.textContaining('Denied'), findsOneWidget);
+      expect(
+        find.byKey(const Key('settings-open-system-settings')),
+        findsOneWidget,
+      );
+      await tester.tap(
+        find.byKey(const Key('settings-open-system-settings')),
+      );
+      await tester.pumpAndSettle();
+      expect(gateway.openSystemSettingsCalls, 1);
+
+      await _scrollToKey(tester, const Key('settings-retry-reminders'));
+      await tester.tap(find.byKey(const Key('settings-retry-reminders')));
+      await tester.pumpAndSettle();
+      expect(find.text('Turn on renewal reminders?'), findsNothing);
+      expect(gateway.requestPermissionCalls, 1);
+    },
+  );
+
+  testWidgets('scheduling failures show retry on detail and Settings', (
+    tester,
+  ) async {
+    setTestViewport(tester, const Size(390, 844));
+    final gateway = FakeNotificationGateway()..failSchedule = true;
+    final app = await createTestApp(
+      settings: AppSettings.defaults(
+        baseCurrencyCode: 'USD',
+        onboardingComplete: true,
+      ),
+      notificationGateway: gateway,
+    );
+    await _seed(app, name: 'Netflix');
+
+    await pumpTestApp(tester, app);
+    await _openSubscriptions(tester);
+    await tester.tap(find.text('Netflix'));
+    await tester.pumpAndSettle();
+
+    await _scrollToKey(tester, const Key('detail-reminder-sync-error'));
+    expect(
+      find.text('Saved, but reminder could not be scheduled'),
+      findsOneWidget,
+    );
+    expect(find.byKey(const Key('detail-retry-reminders')), findsOneWidget);
+
+    gateway.failSchedule = false;
+    await tester.tap(find.byKey(const Key('detail-retry-reminders')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('detail-reminder-sync-error')), findsNothing);
+    expect(gateway.scheduled, isNotEmpty);
+
+    gateway.failSchedule = true;
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NavigationBar),
+        matching: find.text('Settings'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await _scrollToKey(
+      tester,
+      const Key('settings-show-notification-details'),
+    );
+    await tester.tap(
+      find.byKey(const Key('settings-show-notification-details')),
+    );
+    await tester.pumpAndSettle();
+    await _scrollToKey(tester, const Key('settings-reminder-sync-error'));
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('settings-reminder-sync-error')),
+        matching: find.text('Saved, but reminder could not be scheduled'),
+      ),
+      findsOneWidget,
+    );
+
+    gateway.failSchedule = false;
+    await tester.tap(find.byKey(const Key('settings-reminder-sync-retry')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('settings-reminder-sync-error')), findsNothing);
+    expect(gateway.scheduled, isNotEmpty);
+    expect(gateway.scheduled.first.title, 'Upcoming subscription renewal');
+  });
+
+  testWidgets(
+    'Settings retry prompts only while permission is undetermined',
+    (tester) async {
+      setTestViewport(tester, const Size(390, 844));
+      final gateway = FakeNotificationGateway(
+        initialPermission: NotificationPermissionStatus.undetermined,
+        permissionAfterRequest: NotificationPermissionStatus.granted,
+      );
+      final app = await createTestApp(
+        settings: AppSettings.defaults(
+          baseCurrencyCode: 'USD',
+          onboardingComplete: true,
+        ),
+        notificationGateway: gateway,
+      );
+
+      await pumpTestApp(tester, app);
+      await _openSettings(tester);
+      await _scrollToKey(
+        tester,
+        const Key('settings-notification-permission'),
+      );
+      expect(find.text('Not requested yet'), findsOneWidget);
+
+      await _scrollToKey(tester, const Key('settings-retry-reminders'));
+      await tester.tap(find.byKey(const Key('settings-retry-reminders')));
+      await tester.pumpAndSettle();
+      expect(find.text('Turn on renewal reminders?'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('reminder-rationale-continue')));
+      await tester.pumpAndSettle();
+
+      expect(gateway.requestPermissionCalls, 1);
+      final settings = await app.container
+          .read(settingsRepositoryProvider)
+          .loadOrCreate(defaultBaseCurrencyCode: 'USD');
+      expect(settings.notificationRationaleShown, isTrue);
+
+      await _scrollToKey(tester, const Key('settings-notification-permission'));
+      expect(find.text('Allowed'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'pause, resume, cancel, and delete trigger reminder resyncs',
+    (tester) async {
+      setTestViewport(tester, const Size(390, 844));
+      final gateway = FakeNotificationGateway();
+      final app = await createTestApp(
+        settings: AppSettings.defaults(
+          baseCurrencyCode: 'USD',
+          onboardingComplete: true,
+        ),
+        notificationGateway: gateway,
+      );
+      final gym = await _seed(app, name: 'Gym');
+      final netflix = await _seed(app, name: 'Netflix');
+
+      await pumpTestApp(tester, app);
+      await _openSubscriptions(tester);
+      expect(
+        gateway.scheduled.map((item) => item.id ~/ 1000).toSet(),
+        {gym.notificationId, netflix.notificationId},
+      );
+
+      await tester.tap(find.text('Gym'));
+      await tester.pumpAndSettle();
+
+      await _scrollAndTap(tester, const Key('pause-subscription-button'));
+      expect(
+        gateway.scheduled.any((item) => item.id ~/ 1000 == gym.notificationId),
+        isFalse,
+      );
+      expect(
+        gateway.scheduled.any(
+          (item) => item.id ~/ 1000 == netflix.notificationId,
+        ),
+        isTrue,
+      );
+
+      await _scrollAndTap(tester, const Key('resume-subscription-button'));
+      expect(
+        gateway.scheduled.any((item) => item.id ~/ 1000 == gym.notificationId),
+        isTrue,
+      );
+
+      await _scrollAndTap(tester, const Key('cancel-subscription-button'));
+      await tester.tap(find.byKey(const Key('confirm-cancel-subscription')));
+      await tester.pumpAndSettle();
+      expect(
+        gateway.scheduled.any((item) => item.id ~/ 1000 == gym.notificationId),
+        isFalse,
+      );
+
+      await _scrollAndTap(tester, const Key('delete-subscription-button'));
+      await tester.tap(find.byKey(const Key('confirm-delete-subscription')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('subscriptions-screen')), findsOneWidget);
+      expect(find.text('Gym'), findsNothing);
+      expect(
+        gateway.scheduled.any((item) => item.id ~/ 1000 == gym.notificationId),
+        isFalse,
+      );
+      expect(
+        gateway.scheduled.any(
+          (item) => item.id ~/ 1000 == netflix.notificationId,
+        ),
+        isTrue,
+      );
+    },
+  );
+
+  testWidgets('resume normalizes schedules and resyncs reminders', (
+    tester,
+  ) async {
+    setTestViewport(tester, const Size(390, 844));
+    var clock = DateTime(2026, 12, 24, 12);
+    final gateway = FakeNotificationGateway();
+    final app = await createTestApp(
+      settings: AppSettings.defaults(
+        baseCurrencyCode: 'USD',
+        onboardingComplete: true,
+      ),
+      notificationGateway: gateway,
+      now: () => clock,
+    );
+    await _seed(app, name: 'Gym', nextRenewalDate: DateTime(2026, 12, 31));
+
+    await pumpTestApp(tester, app);
+    expect(gateway.scheduled.first.scheduledAt, DateTime(2026, 12, 28, 9));
+
+    final callsBeforeResume = gateway.scheduleCalls;
+    clock = DateTime(2027, 1, 15, 12);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+
+    expect(gateway.scheduleCalls, greaterThan(callsBeforeResume));
+    expect(gateway.scheduled.first.scheduledAt, DateTime(2027, 1, 28, 9));
+  });
+
+  testWidgets('detects a local date change while the app stays open', (
+    tester,
+  ) async {
+    setTestViewport(tester, const Size(390, 844));
+    var clock = DateTime(2026, 12, 24, 12);
+    final gateway = FakeNotificationGateway();
+    final app = await createTestApp(
+      settings: AppSettings.defaults(
+        baseCurrencyCode: 'USD',
+        onboardingComplete: true,
+      ),
+      notificationGateway: gateway,
+      now: () => clock,
+    );
+    await _seed(
+      app,
+      name: 'Daily',
+      nextRenewalDate: DateTime(2026, 12, 25),
+      reminderDaysBefore: 0,
+    );
+
+    await pumpTestApp(tester, app);
+    expect(gateway.scheduled.first.scheduledAt, DateTime(2026, 12, 25, 9));
+    final callsBeforeChange = gateway.scheduleCalls;
+
+    clock = DateTime(2026, 12, 25, 12);
+    await tester.pump(const Duration(minutes: 1));
+    await tester.pumpAndSettle();
+
+    expect(gateway.scheduleCalls, greaterThan(callsBeforeChange));
+    expect(gateway.scheduled.first.scheduledAt, DateTime(2027, 1, 25, 9));
+  });
+
+  testWidgets('Settings detail toggle resyncs notification content', (
+    tester,
+  ) async {
+    setTestViewport(tester, const Size(390, 844));
+    final gateway = FakeNotificationGateway();
+    final app = await createTestApp(
+      settings: AppSettings.defaults(
+        baseCurrencyCode: 'USD',
+        onboardingComplete: true,
+      ),
+      notificationGateway: gateway,
+    );
+    await _seed(app, name: 'Netflix');
+
+    await pumpTestApp(tester, app);
+    expect(gateway.scheduled.first.title, contains('Netflix'));
+
+    await _openSettings(tester);
+    await _scrollToKey(
+      tester,
+      const Key('settings-show-notification-details'),
+    );
+    await tester.tap(
+      find.byKey(const Key('settings-show-notification-details')),
+    );
+    await tester.pumpAndSettle();
+
+    expect(gateway.scheduled.first.title, 'Upcoming subscription renewal');
+    expect(gateway.scheduled.first.body, 'You have a subscription renewing soon.');
+  });
+}
+
+Future<Subscription> _seed(
+  TestApp app, {
+  required String name,
+  int priceMinor = 1599,
+  DateTime? nextRenewalDate,
+  int reminderDaysBefore = 3,
+}) {
+  return app.container
+      .read(subscriptionRepositoryProvider)
+      .create(
+        SubscriptionDraft(
+          name: name,
+          priceMinor: priceMinor,
+          billingCycle: BillingCycle.monthly,
+          nextRenewalDate: nextRenewalDate ?? DateTime(2026, 12, 31),
+          category: null,
+          reminderEnabled: true,
+          reminderDaysBefore: reminderDaysBefore,
+          notes: null,
+        ),
+      );
+}
+
+Future<void> _fillAddForm(
+  WidgetTester tester, {
+  required String name,
+  required String price,
+}) async {
+  await tester.enterText(
+    find.byKey(const Key('add-subscription-name')),
+    name,
+  );
+  await tester.enterText(
+    find.byKey(const Key('add-subscription-price')),
+    price,
+  );
+  await _scrollToKey(tester, const Key('add-subscription-date'));
+  await tester.tap(find.byKey(const Key('add-subscription-date')));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('OK'));
+  await tester.pumpAndSettle();
+}
+
+Future<void> _scrollToKey(WidgetTester tester, Key key) async {
+  await tester.scrollUntilVisible(
+    find.byKey(key),
+    200,
+    scrollable: find.byType(Scrollable).first,
+  );
+  await tester.pumpAndSettle();
+}
+
+Future<void> _openSubscriptions(WidgetTester tester) async {
+  await tester.tap(
+    find.descendant(
+      of: find.byType(NavigationBar),
+      matching: find.text('Subscriptions'),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
+Future<void> _openSettings(WidgetTester tester) async {
+  await tester.tap(
+    find.descendant(
+      of: find.byType(NavigationBar),
+      matching: find.text('Settings'),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
+Future<void> _scrollAndTap(WidgetTester tester, Key key) async {
+  final finder = find.byKey(key);
+  await tester.scrollUntilVisible(
+    finder,
+    200,
+    scrollable: find.byType(Scrollable).last,
+  );
+  await tester.pumpAndSettle();
+  await tester.tap(finder, warnIfMissed: false);
+  await tester.pumpAndSettle();
+}

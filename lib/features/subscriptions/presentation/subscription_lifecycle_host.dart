@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:subs_list/core/formatting/calendar_date.dart';
+import 'package:subs_list/core/notifications/reminder_providers.dart';
 import 'package:subs_list/core/time/clock_providers.dart';
 import 'package:subs_list/features/subscriptions/presentation/subscriptions_providers.dart';
 
@@ -17,15 +20,24 @@ class SubscriptionLifecycleHost extends ConsumerStatefulWidget {
 class _SubscriptionLifecycleHostState
     extends ConsumerState<SubscriptionLifecycleHost>
     with WidgetsBindingObserver {
+  Timer? _clockTimer;
+  late String _clockSignature;
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    WidgetsBinding.instance.addPostFrameCallback((_) => _normalizeSchedules());
+    _clockSignature = _signatureFor(ref.read(nowProvider)());
+    _clockTimer = Timer.periodic(
+      const Duration(minutes: 1),
+      (_) => _checkClockChange(),
+    );
+    WidgetsBinding.instance.addPostFrameCallback((_) => _normalizeAndSync());
   }
 
   @override
   void dispose() {
+    _clockTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -33,11 +45,26 @@ class _SubscriptionLifecycleHostState
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
-      _normalizeSchedules();
+      _clockSignature = _signatureFor(ref.read(nowProvider)());
+      _normalizeAndSync();
     }
   }
 
-  Future<void> _normalizeSchedules() async {
+  void _checkClockChange() {
+    if (!mounted) return;
+    final signature = _signatureFor(ref.read(nowProvider)());
+    if (signature == _clockSignature) return;
+    _clockSignature = signature;
+    _normalizeAndSync();
+  }
+
+  String _signatureFor(DateTime now) {
+    final local = now.toLocal();
+    return '${formatIsoDate(dateOnly(local))}|'
+        '${local.timeZoneOffset.inMinutes}|${local.timeZoneName}';
+  }
+
+  Future<void> _normalizeAndSync() async {
     if (!mounted) return;
     try {
       final now = ref.read(nowProvider)();
@@ -49,8 +76,11 @@ class _SubscriptionLifecycleHostState
     } finally {
       if (mounted) {
         ref.invalidate(currentDateProvider);
+        ref.invalidate(notificationPermissionStatusProvider);
       }
     }
+    if (!mounted) return;
+    await ref.read(reminderSyncControllerProvider).sync();
   }
 
   @override

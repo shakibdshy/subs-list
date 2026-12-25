@@ -1,6 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:subs_list/core/notifications/notification_gateway.dart';
+import 'package:subs_list/core/notifications/reminder_permission_flow.dart';
+import 'package:subs_list/core/notifications/reminder_providers.dart';
 import 'package:subs_list/core/widgets/load_error_view.dart';
+import 'package:subs_list/core/widgets/reminder_rationale_dialog.dart';
 import 'package:subs_list/features/settings/domain/app_settings.dart';
 import 'package:subs_list/features/settings/domain/currency.dart';
 import 'package:subs_list/features/settings/domain/reminder_lead_time.dart';
@@ -36,6 +40,11 @@ class _SettingsView extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final currency = CurrencyCatalog.byCode(settings.baseCurrencyCode);
+    final syncStatus = ref.watch(reminderSyncStatusProvider);
+    final permissionAsync = ref.watch(notificationPermissionStatusProvider);
+    final gateway = ref.watch(notificationGatewayProvider);
+    final supportsScheduled = gateway.platform.supportsScheduledReminders;
+    final permission = permissionAsync.value;
 
     return ListView(
       key: const Key('settings-screen'),
@@ -135,6 +144,88 @@ class _SettingsView extends ConsumerWidget {
           ),
         ),
         const SizedBox(height: 24),
+        Text('Notifications', style: theme.textTheme.titleMedium),
+        const SizedBox(height: 8),
+        Card(
+          child: Column(
+            children: [
+              if (supportsScheduled)
+                ListTile(
+                  key: const Key('settings-notification-permission'),
+                  leading: const Icon(Icons.notifications_outlined),
+                  title: const Text('Reminder permission'),
+                  subtitle: Text(
+                    permissionAsync.when(
+                      loading: () => 'Checking…',
+                      error: (error, stackTrace) => 'Unavailable',
+                      data: (status) => _permissionStatusLabel(status),
+                    ),
+                  ),
+                  trailing: permission == NotificationPermissionStatus.denied
+                      ? TextButton(
+                          key: const Key('settings-open-system-settings'),
+                          onPressed: () =>
+                              _openSystemSettings(context, ref),
+                          child: const Text('Open settings'),
+                        )
+                      : null,
+                )
+              else
+                const ListTile(
+                  key: Key('settings-reminders-platform-note'),
+                  leading: Icon(Icons.info_outline),
+                  title: Text('In-app reminders'),
+                  subtitle: Text(
+                    'Reminders appear in-app while the app is open.',
+                  ),
+                ),
+              const Divider(height: 1),
+              SwitchListTile(
+                key: const Key('settings-show-notification-details'),
+                title: const Text('Show details in notifications'),
+                subtitle: Text(
+                  settings.showNotificationDetails
+                      ? 'Includes Subscription name, price, and renewal date.'
+                      : 'Uses generic text with no Subscription details.',
+                ),
+                value: settings.showNotificationDetails,
+                onChanged: (value) =>
+                    _updateNotificationDetails(context, ref, value),
+              ),
+              if (supportsScheduled) ...[
+                const Divider(height: 1),
+                ListTile(
+                  key: const Key('settings-retry-reminders'),
+                  leading: const Icon(Icons.refresh),
+                  title: const Text('Retry reminders'),
+                  subtitle: const Text(
+                    'Resynchronize scheduled renewal reminders',
+                  ),
+                  onTap: () => _manualRetry(context, ref),
+                ),
+              ],
+              if (syncStatus.hasError) ...[
+                const Divider(height: 1),
+                ListTile(
+                  key: const Key('settings-reminder-sync-error'),
+                  leading: Icon(
+                    Icons.error_outline,
+                    color: theme.colorScheme.error,
+                  ),
+                  title: Text(
+                    syncStatus.message ?? 'Reminder could not be scheduled.',
+                  ),
+                  trailing: TextButton(
+                    key: const Key('settings-reminder-sync-retry'),
+                    onPressed: () => _manualRetry(context, ref),
+                    child: const Text('Retry'),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(height: 24),
         Text('Privacy', style: theme.textTheme.titleMedium),
         const SizedBox(height: 8),
         Card(
@@ -196,8 +287,60 @@ class _SettingsView extends ConsumerWidget {
 
     await _runUpdate(
       context,
-      () => ref.read(settingsControllerProvider).setBaseCurrency(selected),
+      () async {
+        await ref.read(settingsControllerProvider).setBaseCurrency(selected);
+        await ref.read(reminderSyncControllerProvider).sync();
+      },
     );
+  }
+
+  Future<void> _updateNotificationDetails(
+    BuildContext context,
+    WidgetRef ref,
+    bool value,
+  ) {
+    return _runUpdate(context, () async {
+      await ref
+          .read(settingsControllerProvider)
+          .setShowNotificationDetails(value);
+      await ref.read(reminderSyncControllerProvider).sync();
+    });
+  }
+
+  Future<void> _manualRetry(BuildContext context, WidgetRef ref) async {
+    final result = await ref
+        .read(reminderSyncControllerProvider)
+        .manualRetry(
+          showRationale: () => showReminderRationaleDialog(context),
+        );
+    if (!context.mounted) return;
+    if (result == ReminderPermissionResult.denied) {
+      showReminderDeniedNotice(context);
+    }
+  }
+
+  Future<void> _openSystemSettings(BuildContext context, WidgetRef ref) async {
+    final opened = await ref
+        .read(notificationGatewayProvider)
+        .openSystemSettings();
+    if (!context.mounted) return;
+    ref.invalidate(notificationPermissionStatusProvider);
+    if (!opened) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Could not open system notification settings.'),
+        ),
+      );
+    }
+  }
+
+  String _permissionStatusLabel(NotificationPermissionStatus status) {
+    return switch (status) {
+      NotificationPermissionStatus.granted => 'Allowed',
+      NotificationPermissionStatus.denied =>
+        'Denied — in-app upcoming renewals remain available.',
+      NotificationPermissionStatus.undetermined => 'Not requested yet',
+    };
   }
 
   void _showPrivacyAboutDialog(BuildContext context) {

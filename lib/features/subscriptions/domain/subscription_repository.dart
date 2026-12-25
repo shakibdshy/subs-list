@@ -15,6 +15,8 @@ abstract interface class SubscriptionRepository {
 
   Future<void> normalizeSchedules({required DateTime today});
 
+  Future<List<Subscription>> listAll();
+
   Stream<List<Subscription>> watchSubscriptions();
 
   Stream<Subscription?> watchById(String id);

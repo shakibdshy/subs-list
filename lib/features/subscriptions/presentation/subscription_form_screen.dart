@@ -3,10 +3,14 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:subs_list/core/formatting/calendar_date.dart';
 import 'package:subs_list/core/formatting/money_formatter.dart';
+import 'package:subs_list/core/notifications/reminder_permission_flow.dart';
+import 'package:subs_list/core/notifications/reminder_providers.dart';
 import 'package:subs_list/core/time/clock_providers.dart';
 import 'package:subs_list/core/widgets/load_error_view.dart';
+import 'package:subs_list/core/widgets/reminder_rationale_dialog.dart';
 import 'package:subs_list/features/settings/domain/app_settings.dart';
 import 'package:subs_list/features/settings/domain/currency.dart';
+import 'package:subs_list/features/settings/domain/reminder_lead_time.dart';
 import 'package:subs_list/features/settings/presentation/settings_providers.dart';
 import 'package:subs_list/features/subscriptions/domain/billing_cycle.dart';
 import 'package:subs_list/features/subscriptions/domain/subscription.dart';
@@ -47,6 +51,8 @@ class _SubscriptionFormScreenState
   DateTime? _nextRenewalDate;
   bool _dateWasPicked = false;
   String? _dateError;
+  bool _reminderEnabled = true;
+  int _reminderDaysBefore = SettingsDefaults.defaultReminderDays;
   bool _isSaving = false;
 
   bool get _isEditing => widget.existing != null;
@@ -55,7 +61,12 @@ class _SubscriptionFormScreenState
   void initState() {
     super.initState();
     final existing = widget.existing;
-    if (existing == null) return;
+    if (existing == null) {
+      _reminderDaysBefore =
+          ref.read(appSettingsProvider).value?.defaultReminderDays ??
+          SettingsDefaults.defaultReminderDays;
+      return;
+    }
 
     _nameController.text = existing.name;
     _priceController.text = _initialPriceText(existing);
@@ -63,6 +74,8 @@ class _SubscriptionFormScreenState
     _notesController.text = existing.notes ?? '';
     _status = existing.status;
     _nextRenewalDate = existing.nextRenewalDate;
+    _reminderEnabled = existing.reminderEnabled;
+    _reminderDaysBefore = existing.reminderDaysBefore;
 
     _cyclePreset = _presetFor(existing.billingCycle);
     if (_cyclePreset == BillingCyclePreset.custom) {
@@ -382,6 +395,47 @@ class _SubscriptionFormScreenState
                 ),
                 validator: validateNotes,
               ),
+              const SizedBox(height: 16),
+              SwitchListTile(
+                key: const Key('add-subscription-reminder-enabled'),
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Reminder'),
+                subtitle: const Text('Notify me before renewal'),
+                value: _reminderEnabled,
+                onChanged: _isSaving
+                    ? null
+                    : (value) => setState(() => _reminderEnabled = value),
+              ),
+              if (_reminderEnabled) ...[
+                const SizedBox(height: 8),
+                DropdownButtonFormField<int>(
+                  key: const Key('add-subscription-reminder-days'),
+                  initialValue: _reminderDaysBefore,
+                  decoration: InputDecoration(
+                    labelText: 'Reminder Lead Time',
+                    helperText: reminderLeadTimeLabel(_reminderDaysBefore),
+                    border: const OutlineInputBorder(),
+                  ),
+                  items: [
+                    for (
+                      var days = SettingsDefaults.minReminderDays;
+                      days <= SettingsDefaults.maxReminderDays;
+                      days++
+                    )
+                      DropdownMenuItem(
+                        key: Key('subscription-reminder-days-$days'),
+                        value: days,
+                        child: Text('$days'),
+                      ),
+                  ],
+                  onChanged: _isSaving
+                      ? null
+                      : (value) {
+                          if (value == null) return;
+                          setState(() => _reminderDaysBefore = value);
+                        },
+                ),
+              ],
             ],
           ),
         ),
@@ -430,7 +484,6 @@ class _SubscriptionFormScreenState
     );
     if (!priceResult.isValid || priceResult.minorUnits == null) return;
 
-    final settings = ref.read(appSettingsProvider).value;
     final existing = widget.existing;
     final draft = SubscriptionDraft(
       name: normalizeName(_nameController.text),
@@ -440,14 +493,16 @@ class _SubscriptionFormScreenState
           ? null
           : _nextRenewalDate!,
       category: normalizeCategory(_categoryController.text),
-      reminderEnabled: existing?.reminderEnabled ?? true,
-      reminderDaysBefore:
-          existing?.reminderDaysBefore ??
-          settings?.defaultReminderDays ??
-          SettingsDefaults.defaultReminderDays,
+      reminderEnabled: _reminderEnabled,
+      reminderDaysBefore: _reminderDaysBefore,
       notes: normalizeNotes(_notesController.text),
       status: _status,
     );
+
+    final shouldAttemptAutoPrompt =
+        draft.reminderEnabled &&
+        draft.status == SubscriptionStatus.active &&
+        (existing == null || !existing.reminderEnabled);
 
     setState(() => _isSaving = true);
 
@@ -455,13 +510,29 @@ class _SubscriptionFormScreenState
       final repository = ref.read(subscriptionRepositoryProvider);
       if (existing == null) {
         await repository.create(draft);
-        if (!mounted) return;
-        FocusManager.instance.primaryFocus?.unfocus();
-        context.go('/subscriptions');
       } else {
         await repository.update(existing.id, draft);
+      }
+      if (!mounted) return;
+      FocusManager.instance.primaryFocus?.unfocus();
+
+      final syncController = ref.read(reminderSyncControllerProvider);
+      if (shouldAttemptAutoPrompt) {
+        final result = await syncController.handleAutomaticReminderSave(
+          showRationale: () => showReminderRationaleDialog(context),
+        );
         if (!mounted) return;
-        FocusManager.instance.primaryFocus?.unfocus();
+        if (result == ReminderPermissionResult.denied) {
+          showReminderDeniedNotice(context);
+        }
+      } else {
+        await syncController.sync();
+        if (!mounted) return;
+      }
+
+      if (existing == null) {
+        context.go('/subscriptions');
+      } else {
         context.go('/subscriptions/${existing.id}');
       }
     } catch (_) {

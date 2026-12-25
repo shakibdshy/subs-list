@@ -2,7 +2,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:subs_list/core/formatting/money_formatter.dart';
+import 'package:subs_list/core/notifications/reminder_permission_flow.dart';
+import 'package:subs_list/core/notifications/reminder_providers.dart';
+import 'package:subs_list/core/notifications/reminder_sync_status.dart';
 import 'package:subs_list/core/widgets/load_error_view.dart';
+import 'package:subs_list/core/widgets/reminder_rationale_dialog.dart';
 import 'package:subs_list/features/settings/domain/currency.dart';
 import 'package:subs_list/features/settings/domain/reminder_lead_time.dart';
 import 'package:subs_list/features/settings/presentation/settings_providers.dart';
@@ -24,6 +28,7 @@ class SubscriptionDetailScreen extends ConsumerWidget {
     final subscription = subscriptionAsync.value;
     final currency = ref.watch(baseCurrencyProvider);
     final localeName = ref.watch(deviceLocaleNameProvider);
+    final syncStatus = ref.watch(reminderSyncStatusProvider);
 
     return Scaffold(
       key: const Key('subscription-detail-screen'),
@@ -58,10 +63,24 @@ class SubscriptionDetailScreen extends ConsumerWidget {
             subscription: subscription,
             currency: currency,
             localeName: localeName,
+            syncStatus: syncStatus,
+            onRetryReminders: () => _retryReminders(context, ref),
           );
         },
       ),
     );
+  }
+
+  Future<void> _retryReminders(BuildContext context, WidgetRef ref) async {
+    final result = await ref
+        .read(reminderSyncControllerProvider)
+        .manualRetry(
+          showRationale: () => showReminderRationaleDialog(context),
+        );
+    if (!context.mounted) return;
+    if (result == ReminderPermissionResult.denied) {
+      showReminderDeniedNotice(context);
+    }
   }
 }
 
@@ -70,11 +89,15 @@ class _SubscriptionDetails extends StatelessWidget {
     required this.subscription,
     required this.currency,
     required this.localeName,
+    required this.syncStatus,
+    required this.onRetryReminders,
   });
 
   final Subscription subscription;
   final Currency currency;
   final String localeName;
+  final ReminderSyncStatus syncStatus;
+  final VoidCallback onRetryReminders;
 
   @override
   Widget build(BuildContext context) {
@@ -135,9 +158,56 @@ class _SubscriptionDetails extends StatelessWidget {
               _DetailRow(label: 'Notes', value: subscription.notes ?? '—'),
             ],
           ),
+          if (syncStatus.hasError) ...[
+            const SizedBox(height: 16),
+            _ReminderSyncError(
+              message:
+                  syncStatus.message ?? ReminderSyncStatus.defaultFailureMessage,
+              onRetry: onRetryReminders,
+            ),
+          ],
           const SizedBox(height: 24),
           _SubscriptionActions(subscription: subscription),
         ],
+      ),
+    );
+  }
+}
+
+class _ReminderSyncError extends StatelessWidget {
+  const _ReminderSyncError({required this.message, required this.onRetry});
+
+  final String message;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return Card(
+      key: const Key('detail-reminder-sync-error'),
+      color: theme.colorScheme.errorContainer,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
+        child: Row(
+          children: [
+            Icon(Icons.error_outline, color: theme.colorScheme.onErrorContainer),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                message,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: theme.colorScheme.onErrorContainer,
+                ),
+              ),
+            ),
+            TextButton(
+              key: const Key('detail-retry-reminders'),
+              onPressed: onRetry,
+              child: const Text('Retry'),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -158,24 +228,24 @@ class _SubscriptionActions extends ConsumerWidget {
         if (subscription.status == SubscriptionStatus.active)
           FilledButton.tonalIcon(
             key: const Key('pause-subscription-button'),
-            onPressed: () => _runAction(
-              context,
-              () => ref
+            onPressed: () => _runAction(context, () async {
+              await ref
                   .read(subscriptionRepositoryProvider)
-                  .pause(subscription.id),
-            ),
+                  .pause(subscription.id);
+              await ref.read(reminderSyncControllerProvider).sync();
+            }),
             icon: const Icon(Icons.pause_outlined),
             label: const Text('Pause Subscription'),
           ),
         if (subscription.status == SubscriptionStatus.paused)
           FilledButton.tonalIcon(
             key: const Key('resume-subscription-button'),
-            onPressed: () => _runAction(
-              context,
-              () => ref
+            onPressed: () => _runAction(context, () async {
+              await ref
                   .read(subscriptionRepositoryProvider)
-                  .resume(subscription.id),
-            ),
+                  .resume(subscription.id);
+              await ref.read(reminderSyncControllerProvider).sync();
+            }),
             icon: const Icon(Icons.play_arrow_outlined),
             label: const Text('Resume Subscription'),
           ),
@@ -213,10 +283,10 @@ class _SubscriptionActions extends ConsumerWidget {
     }
     if (!context.mounted) return;
 
-    await _runAction(
-      context,
-      () => ref.read(subscriptionRepositoryProvider).cancel(subscription.id),
-    );
+    await _runAction(context, () async {
+      await ref.read(subscriptionRepositoryProvider).cancel(subscription.id);
+      await ref.read(reminderSyncControllerProvider).sync();
+    });
   }
 
   Future<void> _confirmDelete(BuildContext context, WidgetRef ref) async {
@@ -233,6 +303,7 @@ class _SubscriptionActions extends ConsumerWidget {
 
     await _runAction(context, () async {
       await ref.read(subscriptionRepositoryProvider).delete(subscription.id);
+      await ref.read(reminderSyncControllerProvider).sync();
       if (!context.mounted) return;
       context.go('/subscriptions');
     });

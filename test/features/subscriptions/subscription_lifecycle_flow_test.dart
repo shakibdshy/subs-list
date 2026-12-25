@@ -43,6 +43,12 @@ void main() {
     await tester.tap(find.text('Weekly').last);
     await tester.pumpAndSettle();
 
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('add-subscription-name')),
+      -200,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.pumpAndSettle();
     await tester.enterText(
       find.byKey(const Key('add-subscription-name')),
       'Netflix Premium',

@@ -74,6 +74,79 @@ abstract final class RenewalCalculator {
     );
   }
 
+  static List<DateTime> upcomingRenewalDatesInRange({
+    required DateTime anchorDate,
+    required BillingCycle cycle,
+    required DateTime start,
+    required DateTime end,
+  }) {
+    final anchor = dateOnly(anchorDate);
+    final startDate = dateOnly(start);
+    final endDate = dateOnly(end);
+    if (endDate.isBefore(startDate)) return const [];
+
+    final dates = <DateTime>[];
+    switch (cycle.unit) {
+      case BillingCycleUnit.day:
+      case BillingCycleUnit.week:
+        final periodDays =
+            cycle.count * (cycle.unit == BillingCycleUnit.week ? 7 : 1);
+        int index;
+        if (!anchor.isBefore(startDate)) {
+          index = 0;
+        } else {
+          final anchorUtc = DateTime.utc(
+            anchor.year,
+            anchor.month,
+            anchor.day,
+          );
+          final startUtc = DateTime.utc(
+            startDate.year,
+            startDate.month,
+            startDate.day,
+          );
+          final daysSinceAnchor = startUtc.difference(anchorUtc).inDays;
+          index = (daysSinceAnchor + periodDays - 1) ~/ periodDays;
+        }
+
+        for (var i = index; ; i++) {
+          final occurrence = DateTime(
+            anchor.year,
+            anchor.month,
+            anchor.day + i * periodDays,
+          );
+          if (occurrence.isAfter(endDate)) break;
+          if (!occurrence.isBefore(startDate)) dates.add(occurrence);
+        }
+
+      case BillingCycleUnit.month:
+      case BillingCycleUnit.year:
+        final stepMonths = cycle.unit == BillingCycleUnit.year
+            ? cycle.count * 12
+            : cycle.count;
+        var index = 0;
+        if (anchor.isBefore(startDate)) {
+          final monthsDiff =
+              (startDate.year - anchor.year) * 12 +
+              (startDate.month - anchor.month);
+          index = monthsDiff <= 0 ? 0 : monthsDiff ~/ stepMonths;
+        }
+
+        var occurrence = _addMonths(anchor, index * stepMonths);
+        while (occurrence.isBefore(startDate)) {
+          index++;
+          occurrence = _addMonths(anchor, index * stepMonths);
+        }
+        while (!occurrence.isAfter(endDate)) {
+          dates.add(occurrence);
+          index++;
+          occurrence = _addMonths(anchor, index * stepMonths);
+        }
+    }
+
+    return dates;
+  }
+
   static DateTime normalizeNextRenewalDate({
     required DateTime anchorDate,
     required BillingCycle cycle,

@@ -179,6 +179,13 @@ class DriftSubscriptionRepository implements SubscriptionRepository {
   }
 
   @override
+  Future<List<Subscription>> listAll() async {
+    final rows = await _database.select(_database.subscriptions).get();
+    return rows.map((row) => row.toDomain()).toList()
+      ..sort(_compareSubscriptions);
+  }
+
+  @override
   Stream<List<Subscription>> watchSubscriptions() {
     return _database.select(_database.subscriptions).watch().map((rows) {
       final subscriptions = rows.map((row) => row.toDomain()).toList()
