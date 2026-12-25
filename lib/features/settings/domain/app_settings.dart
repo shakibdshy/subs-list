@@ -7,6 +7,7 @@ abstract final class SettingsDefaults {
   static const themePreference = ThemePreference.system;
   static const showNotificationDetails = true;
   static const notificationRationaleShown = false;
+  static const notificationRequestAttempted = false;
 }
 
 class AppSettings {
@@ -17,6 +18,7 @@ class AppSettings {
     required this.onboardingComplete,
     required this.showNotificationDetails,
     required this.notificationRationaleShown,
+    required this.notificationRequestAttempted,
   });
 
   factory AppSettings.defaults({
@@ -30,6 +32,8 @@ class AppSettings {
       onboardingComplete: onboardingComplete,
       showNotificationDetails: SettingsDefaults.showNotificationDetails,
       notificationRationaleShown: SettingsDefaults.notificationRationaleShown,
+      notificationRequestAttempted:
+          SettingsDefaults.notificationRequestAttempted,
     );
   }
 
@@ -39,6 +43,7 @@ class AppSettings {
   final bool onboardingComplete;
   final bool showNotificationDetails;
   final bool notificationRationaleShown;
+  final bool notificationRequestAttempted;
 
   AppSettings copyWith({
     String? baseCurrencyCode,
@@ -47,6 +52,7 @@ class AppSettings {
     bool? onboardingComplete,
     bool? showNotificationDetails,
     bool? notificationRationaleShown,
+    bool? notificationRequestAttempted,
   }) {
     return AppSettings(
       baseCurrencyCode: baseCurrencyCode ?? this.baseCurrencyCode,
@@ -57,6 +63,8 @@ class AppSettings {
           showNotificationDetails ?? this.showNotificationDetails,
       notificationRationaleShown:
           notificationRationaleShown ?? this.notificationRationaleShown,
+      notificationRequestAttempted:
+          notificationRequestAttempted ?? this.notificationRequestAttempted,
     );
   }
 }

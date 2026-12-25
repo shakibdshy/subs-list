@@ -15,6 +15,9 @@ void main() {
     final initialized = await gateway.initialize();
     expect(initialized.isSuccess, isTrue, reason: initialized.errorMessage);
 
+    final permission = await gateway.permissionStatus();
+    expect(NotificationPermissionStatus.values, contains(permission));
+
     final scheduledAt = DateTime.now().add(const Duration(days: 1));
     final notifications = [
       ScheduledNotification(
@@ -28,6 +31,14 @@ void main() {
     expect(scheduled.isSuccess, isTrue, reason: scheduled.errorMessage);
     expect(await gateway.pendingNotificationIds(), contains(1999001));
 
+    final cancelledOne = await gateway.cancel(1999001);
+    expect(cancelledOne.isSuccess, isTrue, reason: cancelledOne.errorMessage);
+    expect(await gateway.pendingNotificationIds(), isNot(contains(1999001)));
+
+    expect(
+      (await gateway.schedule(notifications)).isSuccess,
+      isTrue,
+    );
     final cancelled = await gateway.cancelAll();
     expect(cancelled.isSuccess, isTrue, reason: cancelled.errorMessage);
     expect(await gateway.pendingNotificationIds(), isNot(contains(1999001)));

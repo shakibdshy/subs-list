@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:subs_list/core/database/app_database.dart' hide AppSettings;
@@ -36,6 +38,13 @@ void main() {
     return settings.notificationRationaleShown;
   }
 
+  Future<bool> requestAttemptedFlag() async {
+    final settings = await settingsRepository.loadOrCreate(
+      defaultBaseCurrencyCode: 'USD',
+    );
+    return settings.notificationRequestAttempted;
+  }
+
   test(
     'auto request persists the rationale flag before prompting, once only',
     () async {
@@ -43,9 +52,11 @@ void main() {
         initialPermission: NotificationPermissionStatus.undetermined,
         permissionAfterRequest: NotificationPermissionStatus.granted,
       );
-      bool? flagBeforeRequest;
+      bool? rationaleBeforeRequest;
+      bool? attemptBeforeRequest;
       gateway.beforeRequestPermission = () async {
-        flagBeforeRequest = await rationaleFlag();
+        rationaleBeforeRequest = await rationaleFlag();
+        attemptBeforeRequest = await requestAttemptedFlag();
       };
       final flow = flowFor(gateway);
       var rationaleCalls = 0;
@@ -59,8 +70,10 @@ void main() {
 
       expect(result, ReminderPermissionResult.granted);
       expect(rationaleCalls, 1);
-      expect(flagBeforeRequest, isTrue);
+      expect(rationaleBeforeRequest, isTrue);
+      expect(attemptBeforeRequest, isTrue);
       expect(await rationaleFlag(), isTrue);
+      expect(await requestAttemptedFlag(), isTrue);
       expect(gateway.requestPermissionCalls, 1);
 
       final second = await flow.maybeAutoRequest(
@@ -70,7 +83,7 @@ void main() {
         },
       );
 
-      expect(second, ReminderPermissionResult.alreadyDetermined);
+      expect(second, ReminderPermissionResult.alreadyGranted);
       expect(rationaleCalls, 1);
       expect(gateway.requestPermissionCalls, 1);
     },
@@ -99,7 +112,7 @@ void main() {
         return true;
       },
     );
-    expect(second, ReminderPermissionResult.alreadyDetermined);
+    expect(second, ReminderPermissionResult.alreadyDenied);
     expect(rationaleCalls, 1);
     expect(gateway.requestPermissionCalls, 1);
   });
@@ -120,6 +133,7 @@ void main() {
 
     expect(result, ReminderPermissionResult.dismissed);
     expect(await rationaleFlag(), isTrue);
+    expect(await requestAttemptedFlag(), isFalse);
     expect(gateway.requestPermissionCalls, 0);
 
     final second = await flow.maybeAutoRequest(
@@ -131,6 +145,18 @@ void main() {
     expect(second, ReminderPermissionResult.alreadyAttempted);
     expect(rationaleCalls, 1);
     expect(gateway.requestPermissionCalls, 0);
+
+    // A manual retry may still ask because the OS prompt never ran.
+    final manual = await flow.manualRequestIfUndetermined(
+      showRationale: () async {
+        rationaleCalls++;
+        return true;
+      },
+    );
+    expect(manual, ReminderPermissionResult.granted);
+    expect(rationaleCalls, 2);
+    expect(gateway.requestPermissionCalls, 1);
+    expect(await requestAttemptedFlag(), isTrue);
   });
 
   test('does not prompt automatically when the rationale was already shown', () async {
@@ -156,9 +182,15 @@ void main() {
   });
 
   test('does not prompt automatically when status is already determined', () async {
-    for (final status in [
-      NotificationPermissionStatus.granted,
-      NotificationPermissionStatus.denied,
+    for (final (status, expected) in [
+      (
+        NotificationPermissionStatus.granted,
+        ReminderPermissionResult.alreadyGranted,
+      ),
+      (
+        NotificationPermissionStatus.denied,
+        ReminderPermissionResult.alreadyDenied,
+      ),
     ]) {
       final gateway = FakeNotificationGateway(initialPermission: status);
       final flow = flowFor(gateway);
@@ -171,10 +203,44 @@ void main() {
         },
       );
 
-      expect(result, ReminderPermissionResult.alreadyDetermined);
+      expect(result, expected);
       expect(rationaleCalls, 0);
       expect(gateway.requestPermissionCalls, 0);
+      expect(await requestAttemptedFlag(), isTrue);
     }
+  });
+
+  test('claims the single automatic attempt atomically across concurrent calls', () async {
+    final gateway = FakeNotificationGateway(
+      initialPermission: NotificationPermissionStatus.undetermined,
+    );
+    final flow = flowFor(gateway);
+    final rationaleGate = Completer<bool>();
+    var rationaleCalls = 0;
+
+    Future<bool> showRationale() {
+      rationaleCalls++;
+      return rationaleCalls == 1 ? rationaleGate.future : Future.value(true);
+    }
+
+    final first = flow.maybeAutoRequest(showRationale: showRationale);
+    final second = flow.maybeAutoRequest(showRationale: showRationale);
+    await Future<void>.delayed(const Duration(milliseconds: 10));
+    rationaleGate.complete(true);
+    final results = await Future.wait([first, second]);
+
+    expect(
+      results.where((result) => result == ReminderPermissionResult.granted),
+      hasLength(1),
+    );
+    expect(
+      results.where(
+        (result) => result == ReminderPermissionResult.alreadyAttempted,
+      ),
+      hasLength(1),
+    );
+    expect(rationaleCalls, 1);
+    expect(gateway.requestPermissionCalls, 1);
   });
 
   test('skips permission prompts when background scheduling is unsupported', () async {
@@ -226,7 +292,7 @@ void main() {
         return true;
       },
     );
-    expect(denied, ReminderPermissionResult.alreadyDetermined);
+    expect(denied, ReminderPermissionResult.alreadyDenied);
     expect(rationaleCalls, 1);
     expect(gateway.requestPermissionCalls, 1);
 
@@ -237,7 +303,7 @@ void main() {
         return true;
       },
     );
-    expect(granted, ReminderPermissionResult.alreadyDetermined);
+    expect(granted, ReminderPermissionResult.alreadyGranted);
     expect(gateway.requestPermissionCalls, 1);
   });
 
@@ -245,9 +311,11 @@ void main() {
     final gateway = FakeNotificationGateway(
       initialPermission: NotificationPermissionStatus.undetermined,
     );
-    bool? flagBeforeRequest;
+    bool? rationaleBeforeRequest;
+    bool? attemptBeforeRequest;
     gateway.beforeRequestPermission = () async {
-      flagBeforeRequest = await rationaleFlag();
+      rationaleBeforeRequest = await rationaleFlag();
+      attemptBeforeRequest = await requestAttemptedFlag();
     };
     final flow = flowFor(gateway);
 
@@ -256,30 +324,41 @@ void main() {
     );
 
     expect(result, ReminderPermissionResult.granted);
-    expect(flagBeforeRequest, isTrue);
+    expect(rationaleBeforeRequest, isTrue);
+    expect(attemptBeforeRequest, isTrue);
   });
 
   test('handles gateway failures safely', () async {
-    final gateway = _ThrowingGateway();
-    final flow = flowFor(FakeNotificationGateway());
-    final throwingFlow = ReminderPermissionFlow(
-      gateway: gateway,
+    final statusFailure = _ThrowingGateway(throwOnPermissionStatus: true);
+    final requestFailure = _ThrowingGateway(throwOnPermissionStatus: false);
+
+    expect(
+      await ReminderPermissionFlow(
+        gateway: statusFailure,
+        settingsRepository: settingsRepository,
+        fallbackBaseCurrencyCode: 'USD',
+      ).maybeAutoRequest(showRationale: () async => true),
+      ReminderPermissionResult.failed,
+    );
+
+    final flow = ReminderPermissionFlow(
+      gateway: requestFailure,
       settingsRepository: settingsRepository,
       fallbackBaseCurrencyCode: 'USD',
     );
-
     expect(
       await flow.maybeAutoRequest(showRationale: () async => true),
-      ReminderPermissionResult.alreadyDetermined,
+      ReminderPermissionResult.failed,
     );
-    expect(
-      await throwingFlow.maybeAutoRequest(showRationale: () async => true),
-      ReminderPermissionResult.denied,
-    );
+    expect(await requestAttemptedFlag(), isTrue);
   });
 }
 
 class _ThrowingGateway implements NotificationGateway {
+  _ThrowingGateway({required this.throwOnPermissionStatus});
+
+  final bool throwOnPermissionStatus;
+
   @override
   ReminderPlatform get platform => ReminderPlatform.android;
 
@@ -288,8 +367,10 @@ class _ThrowingGateway implements NotificationGateway {
       throw StateError('fail');
 
   @override
-  Future<NotificationPermissionStatus> permissionStatus() async =>
-      NotificationPermissionStatus.undetermined;
+  Future<NotificationPermissionStatus> permissionStatus() async {
+    if (throwOnPermissionStatus) throw StateError('permission status failed');
+    return NotificationPermissionStatus.undetermined;
+  }
 
   @override
   Future<NotificationPermissionStatus> requestPermission() async =>
@@ -302,6 +383,10 @@ class _ThrowingGateway implements NotificationGateway {
   Future<NotificationOperationResult> schedule(
     List<ScheduledNotification> notifications,
   ) async => const NotificationOperationResult.failure('fail');
+
+  @override
+  Future<NotificationOperationResult> cancel(int id) async =>
+      const NotificationOperationResult.failure('fail');
 
   @override
   Future<NotificationOperationResult> cancelAll() async =>

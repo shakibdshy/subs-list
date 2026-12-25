@@ -7,6 +7,7 @@ class FakeNotificationGateway implements NotificationGateway {
         NotificationPermissionStatus.granted,
     NotificationPermissionStatus? permissionAfterRequest,
     this.failInitialize = false,
+    this.failPermissionStatus = false,
     this.failCancel = false,
     this.failSchedule = false,
     this.systemSettingsOpened = true,
@@ -23,6 +24,7 @@ class FakeNotificationGateway implements NotificationGateway {
   NotificationPermissionStatus permissionStatusValue;
   NotificationPermissionStatus requestPermissionResult;
   bool failInitialize;
+  bool failPermissionStatus;
   bool failCancel;
   bool failSchedule;
   bool systemSettingsOpened;
@@ -31,9 +33,11 @@ class FakeNotificationGateway implements NotificationGateway {
   int permissionStatusCalls = 0;
   int requestPermissionCalls = 0;
   int scheduleCalls = 0;
+  int cancelCalls = 0;
   int cancelAllCalls = 0;
   int openSystemSettingsCalls = 0;
 
+  List<int> cancelledIds = [];
   List<ScheduledNotification> scheduled = [];
   List<int> pendingIds = [];
   Future<void> Function()? beforeRequestPermission;
@@ -49,6 +53,9 @@ class FakeNotificationGateway implements NotificationGateway {
   @override
   Future<NotificationPermissionStatus> permissionStatus() async {
     permissionStatusCalls++;
+    if (failPermissionStatus) {
+      throw StateError('permission status failed');
+    }
     return permissionStatusValue;
   }
 
@@ -76,6 +83,17 @@ class FakeNotificationGateway implements NotificationGateway {
     }
     scheduled = List.of(notifications);
     pendingIds = notifications.map((notification) => notification.id).toList();
+    return const NotificationOperationResult.success();
+  }
+
+  @override
+  Future<NotificationOperationResult> cancel(int id) async {
+    cancelCalls++;
+    if (failCancel) {
+      return const NotificationOperationResult.failure('cancel failed');
+    }
+    cancelledIds.add(id);
+    pendingIds.remove(id);
     return const NotificationOperationResult.success();
   }
 

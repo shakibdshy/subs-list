@@ -29,6 +29,7 @@ void main() {
     expect(settings.onboardingComplete, isFalse);
     expect(settings.showNotificationDetails, isTrue);
     expect(settings.notificationRationaleShown, isFalse);
+    expect(settings.notificationRequestAttempted, isFalse);
   });
 
   test('loadOrCreate leaves existing settings untouched', () async {
@@ -43,6 +44,7 @@ void main() {
         onboardingComplete: true,
         showNotificationDetails: false,
         notificationRationaleShown: true,
+        notificationRequestAttempted: true,
       ),
     );
 
@@ -56,6 +58,7 @@ void main() {
     expect(reloaded.onboardingComplete, isTrue);
     expect(reloaded.showNotificationDetails, isFalse);
     expect(reloaded.notificationRationaleShown, isTrue);
+    expect(reloaded.notificationRequestAttempted, isTrue);
   });
 
   test('watchSettings emits persisted changes', () async {

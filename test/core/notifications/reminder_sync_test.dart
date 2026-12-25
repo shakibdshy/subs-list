@@ -124,6 +124,64 @@ void main() {
     expect(gateway.scheduled, isNotEmpty);
   });
 
+  test('scopes sync failures to the subscription that triggered them', () async {
+    final gateway = FakeNotificationGateway()..failSchedule = true;
+    final app = await createTestApp(
+      settings: AppSettings.defaults(
+        baseCurrencyCode: 'USD',
+        onboardingComplete: true,
+      ),
+      notificationGateway: gateway,
+    );
+
+    await app
+        .container
+        .read(reminderSyncControllerProvider)
+        .sync(subscriptionId: 'sub-a');
+
+    final failed = app.container.read(reminderSyncStatusProvider);
+    expect(failed.subscriptionId, 'sub-a');
+    expect(failed.affectsSubscription('sub-a'), isTrue);
+    expect(failed.affectsSubscription('sub-b'), isFalse);
+  });
+
+  test('initialization failures surface the non-blocking sync error', () async {
+    final gateway = FakeNotificationGateway()..failInitialize = true;
+    final app = await createTestApp(
+      settings: AppSettings.defaults(
+        baseCurrencyCode: 'USD',
+        onboardingComplete: true,
+      ),
+      notificationGateway: gateway,
+    );
+    await _seed(app, name: 'Netflix');
+
+    await app.container.read(reminderSyncControllerProvider).sync();
+
+    expect(app.container.read(reminderSyncStatusProvider).hasError, isTrue);
+    expect(gateway.permissionStatusCalls, 0);
+    expect(gateway.cancelAllCalls, 0);
+    expect(gateway.scheduleCalls, 0);
+  });
+
+  test('permission-status failures mark sync failed without cancelling pending reminders', () async {
+    final gateway = FakeNotificationGateway()..failPermissionStatus = true;
+    final app = await createTestApp(
+      settings: AppSettings.defaults(
+        baseCurrencyCode: 'USD',
+        onboardingComplete: true,
+      ),
+      notificationGateway: gateway,
+    );
+    await _seed(app, name: 'Netflix');
+
+    await app.container.read(reminderSyncControllerProvider).sync();
+
+    expect(app.container.read(reminderSyncStatusProvider).hasError, isTrue);
+    expect(gateway.cancelAllCalls, 0);
+    expect(gateway.scheduleCalls, 0);
+  });
+
   test('cancel failures also surface the non-blocking sync error', () async {
     final gateway = FakeNotificationGateway()..failCancel = true;
     final app = await createTestApp(
@@ -211,6 +269,26 @@ void main() {
     await settingsController.setShowNotificationDetails(true);
     await controller.sync();
     expect(gateway.scheduled.first.title, contains('Netflix'));
+  });
+
+  test('syncs detailed reminders for non-English device locales', () async {
+    final gateway = FakeNotificationGateway();
+    final app = await createTestApp(
+      settings: AppSettings.defaults(
+        baseCurrencyCode: 'USD',
+        onboardingComplete: true,
+      ),
+      notificationGateway: gateway,
+      localeName: 'de_DE',
+    );
+    await _seed(app, name: 'Netflix', priceMinor: 1599);
+
+    await app.container.read(reminderSyncControllerProvider).sync();
+
+    expect(app.container.read(reminderSyncStatusProvider).hasError, isFalse);
+    expect(gateway.scheduled, isNotEmpty);
+    expect(gateway.scheduled.first.body, contains('15,99'));
+    expect(gateway.scheduled.first.body, isNot(contains('could not')));
   });
 
   test('base currency changes resync formatted notification content', () async {

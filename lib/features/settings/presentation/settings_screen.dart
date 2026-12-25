@@ -314,7 +314,8 @@ class _SettingsView extends ConsumerWidget {
           showRationale: () => showReminderRationaleDialog(context),
         );
     if (!context.mounted) return;
-    if (result == ReminderPermissionResult.denied) {
+    if (result == ReminderPermissionResult.denied ||
+        result == ReminderPermissionResult.alreadyDenied) {
       showReminderDeniedNotice(context);
     }
   }

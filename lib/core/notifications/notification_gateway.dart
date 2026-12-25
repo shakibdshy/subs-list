@@ -55,6 +55,8 @@ abstract interface class NotificationGateway {
     List<ScheduledNotification> notifications,
   );
 
+  Future<NotificationOperationResult> cancel(int id);
+
   Future<NotificationOperationResult> cancelAll();
 
   Future<List<int>> pendingNotificationIds();

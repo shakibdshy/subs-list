@@ -3,11 +3,13 @@ import 'package:subs_list/features/settings/domain/settings_repository.dart';
 
 enum ReminderPermissionResult {
   notSupported,
-  alreadyDetermined,
+  alreadyGranted,
+  alreadyDenied,
   alreadyAttempted,
   dismissed,
   granted,
   denied,
+  failed,
 }
 
 class ReminderPermissionFlow {
@@ -28,21 +30,31 @@ class ReminderPermissionFlow {
       return ReminderPermissionResult.notSupported;
     }
 
-    final status = await _safePermissionStatus();
-    if (status != NotificationPermissionStatus.undetermined) {
-      return ReminderPermissionResult.alreadyDetermined;
-    }
-
-    final settings = await settingsRepository.loadOrCreate(
+    await settingsRepository.loadOrCreate(
       defaultBaseCurrencyCode: fallbackBaseCurrencyCode,
     );
-    if (settings.notificationRationaleShown) {
-      return ReminderPermissionResult.alreadyAttempted;
+
+    final NotificationPermissionStatus status;
+    try {
+      status = await gateway.permissionStatus();
+    } catch (_) {
+      return ReminderPermissionResult.failed;
+    }
+    if (status != NotificationPermissionStatus.undetermined) {
+      await _markPermissionObserved();
+      return status == NotificationPermissionStatus.granted
+          ? ReminderPermissionResult.alreadyGranted
+          : ReminderPermissionResult.alreadyDenied;
     }
 
-    await settingsRepository.update(
-      (current) => current.copyWith(notificationRationaleShown: true),
-    );
+    var claimed = false;
+    await settingsRepository.update((current) {
+      if (current.notificationRationaleShown) return current;
+      claimed = true;
+      return current.copyWith(notificationRationaleShown: true);
+    });
+    if (!claimed) return ReminderPermissionResult.alreadyAttempted;
+
     return _requestAfterRationale(showRationale);
   }
 
@@ -53,20 +65,32 @@ class ReminderPermissionFlow {
       return ReminderPermissionResult.notSupported;
     }
 
-    final status = await _safePermissionStatus();
-    if (status != NotificationPermissionStatus.undetermined) {
-      return ReminderPermissionResult.alreadyDetermined;
-    }
-
-    final settings = await settingsRepository.loadOrCreate(
+    await settingsRepository.loadOrCreate(
       defaultBaseCurrencyCode: fallbackBaseCurrencyCode,
     );
-    if (!settings.notificationRationaleShown) {
-      await settingsRepository.update(
-        (current) => current.copyWith(notificationRationaleShown: true),
-      );
+
+    final NotificationPermissionStatus status;
+    try {
+      status = await gateway.permissionStatus();
+    } catch (_) {
+      return ReminderPermissionResult.failed;
     }
+    if (status != NotificationPermissionStatus.undetermined) {
+      await _markPermissionObserved();
+      return status == NotificationPermissionStatus.granted
+          ? ReminderPermissionResult.alreadyGranted
+          : ReminderPermissionResult.alreadyDenied;
+    }
+
     return _requestAfterRationale(showRationale);
+  }
+
+  Future<void> _markPermissionObserved() async {
+    await settingsRepository.update(
+      (current) => current.notificationRequestAttempted
+          ? current
+          : current.copyWith(notificationRequestAttempted: true),
+    );
   }
 
   Future<ReminderPermissionResult> _requestAfterRationale(
@@ -75,21 +99,20 @@ class ReminderPermissionFlow {
     final shouldPrompt = await showRationale();
     if (!shouldPrompt) return ReminderPermissionResult.dismissed;
 
+    await settingsRepository.update(
+      (current) => current.copyWith(
+        notificationRationaleShown: true,
+        notificationRequestAttempted: true,
+      ),
+    );
+
     try {
       final status = await gateway.requestPermission();
       return status == NotificationPermissionStatus.granted
           ? ReminderPermissionResult.granted
           : ReminderPermissionResult.denied;
     } catch (_) {
-      return ReminderPermissionResult.denied;
-    }
-  }
-
-  Future<NotificationPermissionStatus> _safePermissionStatus() async {
-    try {
-      return await gateway.permissionStatus();
-    } catch (_) {
-      return NotificationPermissionStatus.denied;
+      return ReminderPermissionResult.failed;
     }
   }
 }

@@ -60,8 +60,8 @@ class _SubscriptionLifecycleHostState
 
   String _signatureFor(DateTime now) {
     final local = now.toLocal();
-    return '${formatIsoDate(dateOnly(local))}|'
-        '${local.timeZoneOffset.inMinutes}|${local.timeZoneName}';
+    final timezone = ref.read(localTimeZoneSignatureProvider)(local);
+    return '${formatIsoDate(dateOnly(local))}|$timezone';
   }
 
   Future<void> _normalizeAndSync() async {

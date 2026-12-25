@@ -82,6 +82,11 @@ void main() {
     await controller.setThemePreference(ThemePreference.dark);
     await controller.setShowNotificationDetails(false);
     await controller.setNotificationRationaleShown(true);
+    await container
+        .read(settingsRepositoryProvider)
+        .update(
+          (current) => current.copyWith(notificationRequestAttempted: true),
+        );
 
     final saved = await container
         .read(settingsRepositoryProvider)
@@ -90,5 +95,6 @@ void main() {
     expect(saved.themePreference, ThemePreference.dark);
     expect(saved.showNotificationDetails, isFalse);
     expect(saved.notificationRationaleShown, isTrue);
+    expect(saved.notificationRequestAttempted, isTrue);
   });
 }

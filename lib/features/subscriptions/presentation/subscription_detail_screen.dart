@@ -64,21 +64,28 @@ class SubscriptionDetailScreen extends ConsumerWidget {
             currency: currency,
             localeName: localeName,
             syncStatus: syncStatus,
-            onRetryReminders: () => _retryReminders(context, ref),
+            onRetryReminders: () =>
+                _retryReminders(context, ref, subscription.id),
           );
         },
       ),
     );
   }
 
-  Future<void> _retryReminders(BuildContext context, WidgetRef ref) async {
+  Future<void> _retryReminders(
+    BuildContext context,
+    WidgetRef ref,
+    String subscriptionId,
+  ) async {
     final result = await ref
         .read(reminderSyncControllerProvider)
         .manualRetry(
           showRationale: () => showReminderRationaleDialog(context),
+          subscriptionId: subscriptionId,
         );
     if (!context.mounted) return;
-    if (result == ReminderPermissionResult.denied) {
+    if (result == ReminderPermissionResult.denied ||
+        result == ReminderPermissionResult.alreadyDenied) {
       showReminderDeniedNotice(context);
     }
   }
@@ -158,7 +165,7 @@ class _SubscriptionDetails extends StatelessWidget {
               _DetailRow(label: 'Notes', value: subscription.notes ?? '—'),
             ],
           ),
-          if (syncStatus.hasError) ...[
+          if (syncStatus.affectsSubscription(subscription.id)) ...[
             const SizedBox(height: 16),
             _ReminderSyncError(
               message:
@@ -232,7 +239,9 @@ class _SubscriptionActions extends ConsumerWidget {
               await ref
                   .read(subscriptionRepositoryProvider)
                   .pause(subscription.id);
-              await ref.read(reminderSyncControllerProvider).sync();
+              await ref
+                  .read(reminderSyncControllerProvider)
+                  .sync(subscriptionId: subscription.id);
             }),
             icon: const Icon(Icons.pause_outlined),
             label: const Text('Pause Subscription'),
@@ -244,7 +253,9 @@ class _SubscriptionActions extends ConsumerWidget {
               await ref
                   .read(subscriptionRepositoryProvider)
                   .resume(subscription.id);
-              await ref.read(reminderSyncControllerProvider).sync();
+              await ref
+                  .read(reminderSyncControllerProvider)
+                  .sync(subscriptionId: subscription.id);
             }),
             icon: const Icon(Icons.play_arrow_outlined),
             label: const Text('Resume Subscription'),
@@ -285,7 +296,9 @@ class _SubscriptionActions extends ConsumerWidget {
 
     await _runAction(context, () async {
       await ref.read(subscriptionRepositoryProvider).cancel(subscription.id);
-      await ref.read(reminderSyncControllerProvider).sync();
+      await ref
+          .read(reminderSyncControllerProvider)
+          .sync(subscriptionId: subscription.id);
     });
   }
 
@@ -303,7 +316,9 @@ class _SubscriptionActions extends ConsumerWidget {
 
     await _runAction(context, () async {
       await ref.read(subscriptionRepositoryProvider).delete(subscription.id);
-      await ref.read(reminderSyncControllerProvider).sync();
+      await ref
+          .read(reminderSyncControllerProvider)
+          .sync(subscriptionId: subscription.id);
       if (!context.mounted) return;
       context.go('/subscriptions');
     });

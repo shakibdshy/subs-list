@@ -22,6 +22,9 @@ class AppSettings extends Table {
   BoolColumn get notificationRationaleShown =>
       boolean().withDefault(const Constant(false))();
 
+  BoolColumn get notificationRequestAttempted =>
+      boolean().withDefault(const Constant(false))();
+
   @override
   Set<Column> get primaryKey => {id};
 }
@@ -74,7 +77,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.e);
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -86,6 +89,12 @@ class AppDatabase extends _$AppDatabase {
         await migrator.createTable(subscriptions);
         await migrator.createIndex(idxSubscriptionsNextRenewalDate);
         await migrator.createIndex(idxSubscriptionsStatus);
+      }
+      if (from < 3) {
+        await migrator.addColumn(
+          appSettings,
+          appSettings.notificationRequestAttempted,
+        );
       }
     },
   );

@@ -68,6 +68,9 @@ class DriftSettingsRepository implements SettingsRepository {
             notificationRationaleShown: Value(
               settings.notificationRationaleShown,
             ),
+            notificationRequestAttempted: Value(
+              settings.notificationRequestAttempted,
+            ),
           ),
         );
   }
@@ -91,6 +94,7 @@ extension on db.AppSettingsRow {
       onboardingComplete: onboardingComplete,
       showNotificationDetails: showNotificationDetails,
       notificationRationaleShown: notificationRationaleShown,
+      notificationRequestAttempted: notificationRequestAttempted,
     );
   }
 }

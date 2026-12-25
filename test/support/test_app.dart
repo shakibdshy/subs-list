@@ -32,6 +32,7 @@ Future<TestApp> createTestApp({
   DateTime? today,
   DateTime Function()? now,
   NotificationGateway? notificationGateway,
+  LocalTimeZoneSignature? timeZoneSignature,
 }) async {
   final database = AppDatabase(NativeDatabase.memory());
   final repository = DriftSettingsRepository(database);
@@ -50,6 +51,8 @@ Future<TestApp> createTestApp({
       nowProvider.overrideWithValue(
         now ?? () => today ?? DateTime(2026, 12, 24, 12),
       ),
+      if (timeZoneSignature != null)
+        localTimeZoneSignatureProvider.overrideWithValue(timeZoneSignature),
     ],
   );
 

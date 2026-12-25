@@ -1,5 +1,5 @@
 import 'package:subs_list/app/bootstrap.dart';
 
-void main() {
-  bootstrap();
+Future<void> main() async {
+  await bootstrap();
 }

@@ -97,6 +97,21 @@ class $AppSettingsTable extends AppSettings
         ),
         defaultValue: const Constant(false),
       );
+  static const VerificationMeta _notificationRequestAttemptedMeta =
+      const VerificationMeta('notificationRequestAttempted');
+  @override
+  late final GeneratedColumn<bool> notificationRequestAttempted =
+      GeneratedColumn<bool>(
+        'notification_request_attempted',
+        aliasedName,
+        false,
+        type: DriftSqlType.bool,
+        requiredDuringInsert: false,
+        defaultConstraints: GeneratedColumn.constraintIsAlways(
+          'CHECK ("notification_request_attempted" IN (0, 1))',
+        ),
+        defaultValue: const Constant(false),
+      );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -106,6 +121,7 @@ class $AppSettingsTable extends AppSettings
     onboardingComplete,
     showNotificationDetails,
     notificationRationaleShown,
+    notificationRequestAttempted,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -175,6 +191,15 @@ class $AppSettingsTable extends AppSettings
         ),
       );
     }
+    if (data.containsKey('notification_request_attempted')) {
+      context.handle(
+        _notificationRequestAttemptedMeta,
+        notificationRequestAttempted.isAcceptableOrUnknown(
+          data['notification_request_attempted']!,
+          _notificationRequestAttemptedMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -212,6 +237,10 @@ class $AppSettingsTable extends AppSettings
         DriftSqlType.bool,
         data['${effectivePrefix}notification_rationale_shown'],
       )!,
+      notificationRequestAttempted: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}notification_request_attempted'],
+      )!,
     );
   }
 
@@ -229,6 +258,7 @@ class AppSettingsRow extends DataClass implements Insertable<AppSettingsRow> {
   final bool onboardingComplete;
   final bool showNotificationDetails;
   final bool notificationRationaleShown;
+  final bool notificationRequestAttempted;
   const AppSettingsRow({
     required this.id,
     required this.baseCurrencyCode,
@@ -237,6 +267,7 @@ class AppSettingsRow extends DataClass implements Insertable<AppSettingsRow> {
     required this.onboardingComplete,
     required this.showNotificationDetails,
     required this.notificationRationaleShown,
+    required this.notificationRequestAttempted,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -250,6 +281,9 @@ class AppSettingsRow extends DataClass implements Insertable<AppSettingsRow> {
     map['notification_rationale_shown'] = Variable<bool>(
       notificationRationaleShown,
     );
+    map['notification_request_attempted'] = Variable<bool>(
+      notificationRequestAttempted,
+    );
     return map;
   }
 
@@ -262,6 +296,7 @@ class AppSettingsRow extends DataClass implements Insertable<AppSettingsRow> {
       onboardingComplete: Value(onboardingComplete),
       showNotificationDetails: Value(showNotificationDetails),
       notificationRationaleShown: Value(notificationRationaleShown),
+      notificationRequestAttempted: Value(notificationRequestAttempted),
     );
   }
 
@@ -284,6 +319,9 @@ class AppSettingsRow extends DataClass implements Insertable<AppSettingsRow> {
       notificationRationaleShown: serializer.fromJson<bool>(
         json['notificationRationaleShown'],
       ),
+      notificationRequestAttempted: serializer.fromJson<bool>(
+        json['notificationRequestAttempted'],
+      ),
     );
   }
   @override
@@ -301,6 +339,9 @@ class AppSettingsRow extends DataClass implements Insertable<AppSettingsRow> {
       'notificationRationaleShown': serializer.toJson<bool>(
         notificationRationaleShown,
       ),
+      'notificationRequestAttempted': serializer.toJson<bool>(
+        notificationRequestAttempted,
+      ),
     };
   }
 
@@ -312,6 +353,7 @@ class AppSettingsRow extends DataClass implements Insertable<AppSettingsRow> {
     bool? onboardingComplete,
     bool? showNotificationDetails,
     bool? notificationRationaleShown,
+    bool? notificationRequestAttempted,
   }) => AppSettingsRow(
     id: id ?? this.id,
     baseCurrencyCode: baseCurrencyCode ?? this.baseCurrencyCode,
@@ -322,6 +364,8 @@ class AppSettingsRow extends DataClass implements Insertable<AppSettingsRow> {
         showNotificationDetails ?? this.showNotificationDetails,
     notificationRationaleShown:
         notificationRationaleShown ?? this.notificationRationaleShown,
+    notificationRequestAttempted:
+        notificationRequestAttempted ?? this.notificationRequestAttempted,
   );
   AppSettingsRow copyWithCompanion(AppSettingsCompanion data) {
     return AppSettingsRow(
@@ -342,6 +386,9 @@ class AppSettingsRow extends DataClass implements Insertable<AppSettingsRow> {
       notificationRationaleShown: data.notificationRationaleShown.present
           ? data.notificationRationaleShown.value
           : this.notificationRationaleShown,
+      notificationRequestAttempted: data.notificationRequestAttempted.present
+          ? data.notificationRequestAttempted.value
+          : this.notificationRequestAttempted,
     );
   }
 
@@ -354,7 +401,8 @@ class AppSettingsRow extends DataClass implements Insertable<AppSettingsRow> {
           ..write('themeMode: $themeMode, ')
           ..write('onboardingComplete: $onboardingComplete, ')
           ..write('showNotificationDetails: $showNotificationDetails, ')
-          ..write('notificationRationaleShown: $notificationRationaleShown')
+          ..write('notificationRationaleShown: $notificationRationaleShown, ')
+          ..write('notificationRequestAttempted: $notificationRequestAttempted')
           ..write(')'))
         .toString();
   }
@@ -368,6 +416,7 @@ class AppSettingsRow extends DataClass implements Insertable<AppSettingsRow> {
     onboardingComplete,
     showNotificationDetails,
     notificationRationaleShown,
+    notificationRequestAttempted,
   );
   @override
   bool operator ==(Object other) =>
@@ -379,7 +428,9 @@ class AppSettingsRow extends DataClass implements Insertable<AppSettingsRow> {
           other.themeMode == this.themeMode &&
           other.onboardingComplete == this.onboardingComplete &&
           other.showNotificationDetails == this.showNotificationDetails &&
-          other.notificationRationaleShown == this.notificationRationaleShown);
+          other.notificationRationaleShown == this.notificationRationaleShown &&
+          other.notificationRequestAttempted ==
+              this.notificationRequestAttempted);
 }
 
 class AppSettingsCompanion extends UpdateCompanion<AppSettingsRow> {
@@ -390,6 +441,7 @@ class AppSettingsCompanion extends UpdateCompanion<AppSettingsRow> {
   final Value<bool> onboardingComplete;
   final Value<bool> showNotificationDetails;
   final Value<bool> notificationRationaleShown;
+  final Value<bool> notificationRequestAttempted;
   const AppSettingsCompanion({
     this.id = const Value.absent(),
     this.baseCurrencyCode = const Value.absent(),
@@ -398,6 +450,7 @@ class AppSettingsCompanion extends UpdateCompanion<AppSettingsRow> {
     this.onboardingComplete = const Value.absent(),
     this.showNotificationDetails = const Value.absent(),
     this.notificationRationaleShown = const Value.absent(),
+    this.notificationRequestAttempted = const Value.absent(),
   });
   AppSettingsCompanion.insert({
     this.id = const Value.absent(),
@@ -407,6 +460,7 @@ class AppSettingsCompanion extends UpdateCompanion<AppSettingsRow> {
     this.onboardingComplete = const Value.absent(),
     this.showNotificationDetails = const Value.absent(),
     this.notificationRationaleShown = const Value.absent(),
+    this.notificationRequestAttempted = const Value.absent(),
   }) : baseCurrencyCode = Value(baseCurrencyCode);
   static Insertable<AppSettingsRow> custom({
     Expression<int>? id,
@@ -416,6 +470,7 @@ class AppSettingsCompanion extends UpdateCompanion<AppSettingsRow> {
     Expression<bool>? onboardingComplete,
     Expression<bool>? showNotificationDetails,
     Expression<bool>? notificationRationaleShown,
+    Expression<bool>? notificationRequestAttempted,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -428,6 +483,8 @@ class AppSettingsCompanion extends UpdateCompanion<AppSettingsRow> {
         'show_notification_details': showNotificationDetails,
       if (notificationRationaleShown != null)
         'notification_rationale_shown': notificationRationaleShown,
+      if (notificationRequestAttempted != null)
+        'notification_request_attempted': notificationRequestAttempted,
     });
   }
 
@@ -439,6 +496,7 @@ class AppSettingsCompanion extends UpdateCompanion<AppSettingsRow> {
     Value<bool>? onboardingComplete,
     Value<bool>? showNotificationDetails,
     Value<bool>? notificationRationaleShown,
+    Value<bool>? notificationRequestAttempted,
   }) {
     return AppSettingsCompanion(
       id: id ?? this.id,
@@ -450,6 +508,8 @@ class AppSettingsCompanion extends UpdateCompanion<AppSettingsRow> {
           showNotificationDetails ?? this.showNotificationDetails,
       notificationRationaleShown:
           notificationRationaleShown ?? this.notificationRationaleShown,
+      notificationRequestAttempted:
+          notificationRequestAttempted ?? this.notificationRequestAttempted,
     );
   }
 
@@ -481,6 +541,11 @@ class AppSettingsCompanion extends UpdateCompanion<AppSettingsRow> {
         notificationRationaleShown.value,
       );
     }
+    if (notificationRequestAttempted.present) {
+      map['notification_request_attempted'] = Variable<bool>(
+        notificationRequestAttempted.value,
+      );
+    }
     return map;
   }
 
@@ -493,7 +558,8 @@ class AppSettingsCompanion extends UpdateCompanion<AppSettingsRow> {
           ..write('themeMode: $themeMode, ')
           ..write('onboardingComplete: $onboardingComplete, ')
           ..write('showNotificationDetails: $showNotificationDetails, ')
-          ..write('notificationRationaleShown: $notificationRationaleShown')
+          ..write('notificationRationaleShown: $notificationRationaleShown, ')
+          ..write('notificationRequestAttempted: $notificationRequestAttempted')
           ..write(')'))
         .toString();
   }
@@ -1404,6 +1470,7 @@ typedef $$AppSettingsTableCreateCompanionBuilder =
       Value<bool> onboardingComplete,
       Value<bool> showNotificationDetails,
       Value<bool> notificationRationaleShown,
+      Value<bool> notificationRequestAttempted,
     });
 typedef $$AppSettingsTableUpdateCompanionBuilder =
     AppSettingsCompanion Function({
@@ -1414,6 +1481,7 @@ typedef $$AppSettingsTableUpdateCompanionBuilder =
       Value<bool> onboardingComplete,
       Value<bool> showNotificationDetails,
       Value<bool> notificationRationaleShown,
+      Value<bool> notificationRequestAttempted,
     });
 
 class $$AppSettingsTableFilterComposer
@@ -1457,6 +1525,11 @@ class $$AppSettingsTableFilterComposer
 
   ColumnFilters<bool> get notificationRationaleShown => $composableBuilder(
     column: $table.notificationRationaleShown,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get notificationRequestAttempted => $composableBuilder(
+    column: $table.notificationRequestAttempted,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -1504,6 +1577,11 @@ class $$AppSettingsTableOrderingComposer
     column: $table.notificationRationaleShown,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<bool> get notificationRequestAttempted => $composableBuilder(
+    column: $table.notificationRequestAttempted,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$AppSettingsTableAnnotationComposer
@@ -1543,6 +1621,11 @@ class $$AppSettingsTableAnnotationComposer
 
   GeneratedColumn<bool> get notificationRationaleShown => $composableBuilder(
     column: $table.notificationRationaleShown,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get notificationRequestAttempted => $composableBuilder(
+    column: $table.notificationRequestAttempted,
     builder: (column) => column,
   );
 }
@@ -1585,6 +1668,7 @@ class $$AppSettingsTableTableManager
                 Value<bool> onboardingComplete = const Value.absent(),
                 Value<bool> showNotificationDetails = const Value.absent(),
                 Value<bool> notificationRationaleShown = const Value.absent(),
+                Value<bool> notificationRequestAttempted = const Value.absent(),
               }) => AppSettingsCompanion(
                 id: id,
                 baseCurrencyCode: baseCurrencyCode,
@@ -1593,6 +1677,7 @@ class $$AppSettingsTableTableManager
                 onboardingComplete: onboardingComplete,
                 showNotificationDetails: showNotificationDetails,
                 notificationRationaleShown: notificationRationaleShown,
+                notificationRequestAttempted: notificationRequestAttempted,
               ),
           createCompanionCallback:
               ({
@@ -1603,6 +1688,7 @@ class $$AppSettingsTableTableManager
                 Value<bool> onboardingComplete = const Value.absent(),
                 Value<bool> showNotificationDetails = const Value.absent(),
                 Value<bool> notificationRationaleShown = const Value.absent(),
+                Value<bool> notificationRequestAttempted = const Value.absent(),
               }) => AppSettingsCompanion.insert(
                 id: id,
                 baseCurrencyCode: baseCurrencyCode,
@@ -1611,6 +1697,7 @@ class $$AppSettingsTableTableManager
                 onboardingComplete: onboardingComplete,
                 showNotificationDetails: showNotificationDetails,
                 notificationRationaleShown: notificationRationaleShown,
+                notificationRequestAttempted: notificationRequestAttempted,
               ),
           withReferenceMapper: (p0) => p0
               .map(

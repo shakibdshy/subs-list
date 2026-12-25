@@ -500,19 +500,15 @@ class _SubscriptionFormScreenState
     );
 
     final shouldAttemptAutoPrompt =
-        draft.reminderEnabled &&
-        draft.status == SubscriptionStatus.active &&
-        (existing == null || !existing.reminderEnabled);
+        draft.reminderEnabled && draft.status == SubscriptionStatus.active;
 
     setState(() => _isSaving = true);
 
     try {
       final repository = ref.read(subscriptionRepositoryProvider);
-      if (existing == null) {
-        await repository.create(draft);
-      } else {
-        await repository.update(existing.id, draft);
-      }
+      final saved = existing == null
+          ? await repository.create(draft)
+          : await repository.update(existing.id, draft);
       if (!mounted) return;
       FocusManager.instance.primaryFocus?.unfocus();
 
@@ -520,13 +516,15 @@ class _SubscriptionFormScreenState
       if (shouldAttemptAutoPrompt) {
         final result = await syncController.handleAutomaticReminderSave(
           showRationale: () => showReminderRationaleDialog(context),
+          subscriptionId: saved.id,
         );
         if (!mounted) return;
-        if (result == ReminderPermissionResult.denied) {
+        if (result == ReminderPermissionResult.denied ||
+            result == ReminderPermissionResult.alreadyDenied) {
           showReminderDeniedNotice(context);
         }
       } else {
-        await syncController.sync();
+        await syncController.sync(subscriptionId: saved.id);
         if (!mounted) return;
       }
 

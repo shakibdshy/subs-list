@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:subs_list/core/formatting/date_formatting.dart';
 import 'package:subs_list/core/notifications/local_notification_gateway.dart';
 import 'package:subs_list/core/notifications/notification_gateway.dart';
 import 'package:subs_list/core/notifications/reminder_permission_flow.dart';
@@ -14,11 +15,11 @@ final notificationGatewayProvider = Provider<NotificationGateway>((ref) {
   final fallbackCurrencyCode = ref.watch(deviceLocaleCurrencyCodeProvider);
 
   return LocalNotificationGateway(
-    wasRationaleShown: () async {
+    wasPermissionRequested: () async {
       final settings = await settingsRepository.loadOrCreate(
         defaultBaseCurrencyCode: fallbackCurrencyCode,
       );
-      return settings.notificationRationaleShown;
+      return settings.notificationRequestAttempted;
     },
   );
 });
@@ -52,8 +53,8 @@ class ReminderSyncStatusNotifier extends Notifier<ReminderSyncStatus> {
     state = const ReminderSyncStatus.success();
   }
 
-  void markFailure() {
-    state = const ReminderSyncStatus.failure();
+  void markFailure({String? subscriptionId}) {
+    state = ReminderSyncStatus.failure(subscriptionId: subscriptionId);
   }
 }
 
@@ -73,13 +74,15 @@ class ReminderSyncController {
   ReminderPermissionFlow get _permissionFlow =>
       _ref.read(reminderPermissionFlowProvider);
 
-  Future<void> sync() {
-    final run = _tail.then((_) => _syncOnce());
+  Future<void> sync({String? subscriptionId}) {
+    final run = _tail.then(
+      (_) => _syncOnce(subscriptionId: subscriptionId),
+    );
     _tail = run.then<void>((_) {}, onError: (_, _) {});
     return run;
   }
 
-  Future<void> _syncOnce() async {
+  Future<void> _syncOnce({String? subscriptionId}) async {
     final gateway = _gateway;
     final status = _ref.read(reminderSyncStatusProvider.notifier);
 
@@ -91,7 +94,7 @@ class ReminderSyncController {
     try {
       final initialized = await gateway.initialize();
       if (!initialized.isSuccess) {
-        status.markFailure();
+        status.markFailure(subscriptionId: subscriptionId);
         return;
       }
 
@@ -101,17 +104,18 @@ class ReminderSyncController {
         if (cancelled.isSuccess) {
           status.markSuccess();
         } else {
-          status.markFailure();
+          status.markFailure(subscriptionId: subscriptionId);
         }
         return;
       }
 
       final cancelled = await gateway.cancelAll();
       if (!cancelled.isSuccess) {
-        status.markFailure();
+        status.markFailure(subscriptionId: subscriptionId);
         return;
       }
 
+      await ensureDateFormattingInitialized();
       final subscriptions = await _ref
           .read(subscriptionRepositoryProvider)
           .listAll();
@@ -131,17 +135,18 @@ class ReminderSyncController {
 
       final scheduled = await gateway.schedule(notifications);
       if (!scheduled.isSuccess) {
-        status.markFailure();
+        status.markFailure(subscriptionId: subscriptionId);
         return;
       }
       status.markSuccess();
     } catch (_) {
-      status.markFailure();
+      status.markFailure(subscriptionId: subscriptionId);
     }
   }
 
   Future<ReminderPermissionResult> handleAutomaticReminderSave({
     required Future<bool> Function() showRationale,
+    String? subscriptionId,
   }) async {
     ReminderPermissionResult result;
     try {
@@ -149,15 +154,16 @@ class ReminderSyncController {
         showRationale: showRationale,
       );
     } catch (_) {
-      result = ReminderPermissionResult.denied;
+      result = ReminderPermissionResult.failed;
     }
-    await sync();
+    await sync(subscriptionId: subscriptionId);
     _ref.invalidate(notificationPermissionStatusProvider);
     return result;
   }
 
   Future<ReminderPermissionResult> manualRetry({
     required Future<bool> Function() showRationale,
+    String? subscriptionId,
   }) async {
     ReminderPermissionResult result;
     try {
@@ -165,9 +171,9 @@ class ReminderSyncController {
         showRationale: showRationale,
       );
     } catch (_) {
-      result = ReminderPermissionResult.denied;
+      result = ReminderPermissionResult.failed;
     }
-    await sync();
+    await sync(subscriptionId: subscriptionId);
     _ref.invalidate(notificationPermissionStatusProvider);
     return result;
   }

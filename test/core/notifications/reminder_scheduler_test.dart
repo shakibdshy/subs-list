@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/date_symbol_data_local.dart';
 import 'package:subs_list/core/notifications/notification_gateway.dart';
 import 'package:subs_list/core/notifications/reminder_scheduler.dart';
 import 'package:subs_list/features/settings/domain/currency.dart';
@@ -8,6 +9,10 @@ import 'package:subs_list/features/subscriptions/domain/subscription_status.dart
 
 void main() {
   final usd = CurrencyCatalog.byCode('USD');
+
+  setUpAll(() async {
+    await initializeDateFormatting();
+  });
 
   test('generates occurrences across the horizon with 09:00 fire times', () {
     final now = DateTime(2026, 12, 24, 12);
@@ -250,6 +255,30 @@ void main() {
     final cloud = scheduled.firstWhere((item) => item.id == 13000);
     expect(cloud.title, 'Cloud renews today');
     expect(cloud.body, r'$120.00 renews today on Dec 25, 2026.');
+  });
+
+  test('formats detailed notification content for non-English locales', () {
+    final subscription = _subscription(
+      notificationId: 14,
+      name: 'Netflix',
+      priceMinor: 1599,
+      nextRenewalDate: DateTime(2026, 12, 31),
+      reminderDaysBefore: 3,
+    );
+
+    final scheduled = ReminderScheduler.buildSchedule(
+      subscriptions: [subscription],
+      now: DateTime(2026, 12, 24, 12),
+      platform: ReminderPlatform.android,
+      showDetails: true,
+      currency: usd,
+      localeName: 'de_DE',
+    );
+
+    expect(scheduled.first.title, 'Netflix renews in 3 days');
+    expect(scheduled.first.body, contains('15,99'));
+    expect(scheduled.first.body, contains('2026'));
+    expect(scheduled.first.body, contains('Dez'));
   });
 
   test('uses generic notification content when details are off', () {
