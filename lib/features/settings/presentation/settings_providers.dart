@@ -40,6 +40,13 @@ final deviceLocaleCurrencyCodeProvider = Provider<String>((ref) {
   return CurrencyCatalog.codeForLocale(ref.watch(deviceLocaleNameProvider));
 });
 
+final baseCurrencyProvider = Provider<Currency>((ref) {
+  final settings = ref.watch(appSettingsProvider).value;
+  return CurrencyCatalog.byCode(
+    settings?.baseCurrencyCode ?? CurrencyCatalog.fallbackCode,
+  );
+});
+
 final appSettingsProvider = StreamProvider<AppSettings>((ref) async* {
   final repository = ref.watch(settingsRepositoryProvider);
   final defaultCurrencyCode = ref.watch(deviceLocaleCurrencyCodeProvider);

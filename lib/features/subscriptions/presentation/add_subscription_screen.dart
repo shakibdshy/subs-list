@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:subs_list/core/formatting/calendar_date.dart';
 import 'package:subs_list/core/time/clock_providers.dart';
 import 'package:subs_list/features/settings/domain/app_settings.dart';
 import 'package:subs_list/features/settings/domain/currency.dart';
@@ -9,24 +10,6 @@ import 'package:subs_list/features/subscriptions/domain/billing_cycle.dart';
 import 'package:subs_list/features/subscriptions/domain/subscription.dart';
 import 'package:subs_list/features/subscriptions/domain/subscription_validation.dart';
 import 'package:subs_list/features/subscriptions/presentation/subscriptions_providers.dart';
-
-enum _CyclePreset {
-  weekly,
-  monthly,
-  quarterly,
-  everySixMonths,
-  yearly,
-  custom;
-
-  String get label => switch (this) {
-    _CyclePreset.weekly => 'Weekly',
-    _CyclePreset.monthly => 'Monthly',
-    _CyclePreset.quarterly => 'Quarterly',
-    _CyclePreset.everySixMonths => 'Every 6 months',
-    _CyclePreset.yearly => 'Yearly',
-    _CyclePreset.custom => 'Custom',
-  };
-}
 
 const _categorySuggestions = [
   'Entertainment',
@@ -52,7 +35,7 @@ class _AddSubscriptionScreenState extends ConsumerState<AddSubscriptionScreen> {
   final _categoryController = TextEditingController();
   final _notesController = TextEditingController();
 
-  _CyclePreset _cyclePreset = _CyclePreset.monthly;
+  BillingCyclePreset _cyclePreset = BillingCyclePreset.monthly;
   BillingCycleUnit _customUnit = BillingCycleUnit.month;
   DateTime? _nextRenewalDate;
   String? _dateError;
@@ -68,33 +51,40 @@ class _AddSubscriptionScreenState extends ConsumerState<AddSubscriptionScreen> {
     super.dispose();
   }
 
-  Currency get _currency {
-    final settings = ref.read(appSettingsProvider).value;
-    return CurrencyCatalog.byCode(
-      settings?.baseCurrencyCode ?? CurrencyCatalog.fallbackCode,
-    );
-  }
+  Currency get _currency => ref.read(baseCurrencyProvider);
 
   String get _localeName => ref.read(deviceLocaleNameProvider);
 
   BillingCycle get _selectedCycle {
-    return switch (_cyclePreset) {
-      _CyclePreset.weekly => BillingCycle.weekly,
-      _CyclePreset.monthly => BillingCycle.monthly,
-      _CyclePreset.quarterly => BillingCycle.quarterly,
-      _CyclePreset.everySixMonths => BillingCycle.everySixMonths,
-      _CyclePreset.yearly => BillingCycle.yearly,
-      _CyclePreset.custom => BillingCycle(
-        count: int.tryParse(_customCountController.text.trim()) ?? 0,
-        unit: _customUnit,
-      ),
-    };
+    if (_cyclePreset != BillingCyclePreset.custom) {
+      return _cyclePreset.cycle!;
+    }
+    return BillingCycle(
+      count: int.tryParse(_customCountController.text.trim()) ?? 0,
+      unit: _customUnit,
+    );
+  }
+
+  List<String> _categorySuggestionsFor(Iterable<Subscription> subscriptions) {
+    final existing = groupCategoryLabels(subscriptions).values;
+    final labels = <String>[];
+    final seen = <String>{};
+
+    for (final label in [...existing, ..._categorySuggestions]) {
+      if (seen.add(label.toLowerCase())) {
+        labels.add(label);
+      }
+    }
+    return labels;
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final currency = _currency;
+    final existingSubscriptions =
+        ref.watch(subscriptionsProvider).value ?? const <Subscription>[];
+    final categorySuggestions = _categorySuggestionsFor(existingSubscriptions);
 
     return Scaffold(
       key: const Key('add-subscription-screen'),
@@ -149,7 +139,7 @@ class _AddSubscriptionScreenState extends ConsumerState<AddSubscriptionScreen> {
                 },
               ),
               const SizedBox(height: 16),
-              DropdownButtonFormField<_CyclePreset>(
+              DropdownButtonFormField<BillingCyclePreset>(
                 key: const Key('add-subscription-cycle'),
                 initialValue: _cyclePreset,
                 decoration: const InputDecoration(
@@ -157,7 +147,7 @@ class _AddSubscriptionScreenState extends ConsumerState<AddSubscriptionScreen> {
                   border: OutlineInputBorder(),
                 ),
                 items: [
-                  for (final preset in _CyclePreset.values)
+                  for (final preset in BillingCyclePreset.values)
                     DropdownMenuItem(value: preset, child: Text(preset.label)),
                 ],
                 onChanged: (value) {
@@ -165,7 +155,7 @@ class _AddSubscriptionScreenState extends ConsumerState<AddSubscriptionScreen> {
                   setState(() => _cyclePreset = value);
                 },
               ),
-              if (_cyclePreset == _CyclePreset.custom) ...[
+              if (_cyclePreset == BillingCyclePreset.custom) ...[
                 const SizedBox(height: 16),
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -193,19 +183,14 @@ class _AddSubscriptionScreenState extends ConsumerState<AddSubscriptionScreen> {
                           labelText: 'Unit',
                           border: OutlineInputBorder(),
                         ),
-                        items: const [
-                          DropdownMenuItem(
-                            value: BillingCycleUnit.day,
-                            child: Text('Days'),
-                          ),
-                          DropdownMenuItem(
-                            value: BillingCycleUnit.week,
-                            child: Text('Weeks'),
-                          ),
-                          DropdownMenuItem(
-                            value: BillingCycleUnit.month,
-                            child: Text('Months'),
-                          ),
+                        items: [
+                          for (final unit in BillingCycleUnit.values.where(
+                            isCustomBillingCycleUnitAllowed,
+                          ))
+                            DropdownMenuItem(
+                              value: unit,
+                              child: Text(unit.pluralLabel),
+                            ),
                         ],
                         onChanged: (value) {
                           if (value == null) return;
@@ -269,7 +254,7 @@ class _AddSubscriptionScreenState extends ConsumerState<AddSubscriptionScreen> {
                 spacing: 8,
                 runSpacing: 8,
                 children: [
-                  for (final suggestion in _categorySuggestions)
+                  for (final suggestion in categorySuggestions)
                     ActionChip(
                       key: Key('category-suggestion-$suggestion'),
                       label: Text(suggestion),
@@ -301,10 +286,14 @@ class _AddSubscriptionScreenState extends ConsumerState<AddSubscriptionScreen> {
   }
 
   Future<void> _pickNextRenewalDate() async {
-    final today = ref.read(todayProvider);
+    final today = dateOnly(ref.read(nowProvider)());
+    final current = _nextRenewalDate;
+    final initialDate = current == null || current.isBefore(today)
+        ? today
+        : current;
     final selected = await showDatePicker(
       context: context,
-      initialDate: _nextRenewalDate ?? today,
+      initialDate: initialDate,
       firstDate: today,
       lastDate: DateTime(today.year + 100, 12, 31),
     );
@@ -319,9 +308,10 @@ class _AddSubscriptionScreenState extends ConsumerState<AddSubscriptionScreen> {
   Future<void> _submit() async {
     if (_isSaving) return;
 
+    final today = dateOnly(ref.read(nowProvider)());
     final dateError = validateNextRenewalDate(
       date: _nextRenewalDate,
-      today: ref.read(todayProvider),
+      today: today,
     );
     setState(() => _dateError = dateError);
 
@@ -352,7 +342,7 @@ class _AddSubscriptionScreenState extends ConsumerState<AddSubscriptionScreen> {
     setState(() => _isSaving = true);
 
     try {
-      await ref.read(subscriptionControllerProvider).create(draft);
+      await ref.read(subscriptionRepositoryProvider).create(draft);
       if (!mounted) return;
       FocusManager.instance.primaryFocus?.unfocus();
       context.go('/subscriptions');

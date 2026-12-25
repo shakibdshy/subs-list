@@ -7,6 +7,40 @@ enum BillingCycleUnit {
   static BillingCycleUnit fromName(String value) {
     return BillingCycleUnit.values.firstWhere((unit) => unit.name == value);
   }
+
+  String get pluralLabel => switch (this) {
+    BillingCycleUnit.day => 'Days',
+    BillingCycleUnit.week => 'Weeks',
+    BillingCycleUnit.month => 'Months',
+    BillingCycleUnit.year => 'Years',
+  };
+}
+
+enum BillingCyclePreset {
+  weekly,
+  monthly,
+  quarterly,
+  everySixMonths,
+  yearly,
+  custom;
+
+  String get label => switch (this) {
+    BillingCyclePreset.weekly => BillingCycle.weekly.label,
+    BillingCyclePreset.monthly => BillingCycle.monthly.label,
+    BillingCyclePreset.quarterly => BillingCycle.quarterly.label,
+    BillingCyclePreset.everySixMonths => BillingCycle.everySixMonths.label,
+    BillingCyclePreset.yearly => BillingCycle.yearly.label,
+    BillingCyclePreset.custom => 'Custom',
+  };
+
+  BillingCycle? get cycle => switch (this) {
+    BillingCyclePreset.weekly => BillingCycle.weekly,
+    BillingCyclePreset.monthly => BillingCycle.monthly,
+    BillingCyclePreset.quarterly => BillingCycle.quarterly,
+    BillingCyclePreset.everySixMonths => BillingCycle.everySixMonths,
+    BillingCyclePreset.yearly => BillingCycle.yearly,
+    BillingCyclePreset.custom => null,
+  };
 }
 
 class BillingCycle {

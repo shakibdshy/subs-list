@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:subs_list/core/database/app_database.dart' hide AppSettings;
@@ -118,6 +120,74 @@ void main() {
     expect(second.notificationId, inInclusiveRange(1, 2000000));
   });
 
+  test('rejects invalid drafts before writing', () async {
+    await expectLater(
+      repository.create(_draft(name: '   ')),
+      throwsArgumentError,
+    );
+    await expectLater(
+      repository.create(_draft(name: 'Negative price', priceMinor: -1)),
+      throwsArgumentError,
+    );
+    await expectLater(
+      repository.create(
+        _draft(
+          name: 'Zero cycle',
+          billingCycle: const BillingCycle(
+            count: 0,
+            unit: BillingCycleUnit.month,
+          ),
+        ),
+      ),
+      throwsArgumentError,
+    );
+    await expectLater(
+      repository.create(
+        _draft(name: 'Past date', nextRenewalDate: DateTime(2026, 12, 23)),
+      ),
+      throwsArgumentError,
+    );
+    await expectLater(
+      repository.create(_draft(name: 'Bad reminder', reminderDaysBefore: 61)),
+      throwsArgumentError,
+    );
+    await expectLater(
+      repository.create(_draft(name: 'Long notes', notes: 'a' * 1001)),
+      throwsArgumentError,
+    );
+
+    expect(await repository.watchSubscriptions().first, isEmpty);
+  });
+
+  test('persists Subscriptions across database reopen', () async {
+    await database.close();
+    databaseClosed = true;
+
+    final directory = await Directory.systemTemp.createTemp(
+      'subs_list_restart_',
+    );
+    addTearDown(() => directory.delete(recursive: true));
+    final databaseFile = File('${directory.path}/subs_list.sqlite');
+
+    final firstConnection = AppDatabase(NativeDatabase(databaseFile));
+    final created = await DriftSubscriptionRepository(
+      firstConnection,
+      now: () => now,
+    ).create(_draft(name: 'Persisted'));
+    await firstConnection.close();
+
+    final reopened = AppDatabase(NativeDatabase(databaseFile));
+    addTearDown(reopened.close);
+    final loaded = await DriftSubscriptionRepository(
+      reopened,
+      now: () => now,
+    ).watchSubscriptions().first;
+
+    expect(loaded, hasLength(1));
+    expect(loaded.single.id, created.id);
+    expect(loaded.single.name, 'Persisted');
+  });
+
   test('migration from v1 adds Subscriptions and preserves AppSettings', () async {
     await database.close();
     databaseClosed = true;
@@ -186,17 +256,20 @@ void main() {
 
 SubscriptionDraft _draft({
   required String name,
+  int priceMinor = 999,
   BillingCycle billingCycle = BillingCycle.monthly,
   DateTime? nextRenewalDate,
+  int reminderDaysBefore = 3,
+  String? notes,
 }) {
   return SubscriptionDraft(
     name: name,
-    priceMinor: 999,
+    priceMinor: priceMinor,
     billingCycle: billingCycle,
     nextRenewalDate: nextRenewalDate ?? DateTime(2027, 1, 1),
     category: null,
     reminderEnabled: true,
-    reminderDaysBefore: 3,
-    notes: null,
+    reminderDaysBefore: reminderDaysBefore,
+    notes: notes,
   );
 }

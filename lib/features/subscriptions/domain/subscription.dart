@@ -55,43 +55,4 @@ class Subscription {
   final int notificationId;
   final DateTime createdAt;
   final DateTime updatedAt;
-
-  Subscription copyWith({
-    String? id,
-    String? name,
-    int? priceMinor,
-    BillingCycle? billingCycle,
-    DateTime? anchorDate,
-    DateTime? nextRenewalDate,
-    bool clearNextRenewalDate = false,
-    String? category,
-    bool clearCategory = false,
-    bool? reminderEnabled,
-    int? reminderDaysBefore,
-    SubscriptionStatus? status,
-    String? notes,
-    bool clearNotes = false,
-    int? notificationId,
-    DateTime? createdAt,
-    DateTime? updatedAt,
-  }) {
-    return Subscription(
-      id: id ?? this.id,
-      name: name ?? this.name,
-      priceMinor: priceMinor ?? this.priceMinor,
-      billingCycle: billingCycle ?? this.billingCycle,
-      anchorDate: anchorDate ?? this.anchorDate,
-      nextRenewalDate: clearNextRenewalDate
-          ? null
-          : nextRenewalDate ?? this.nextRenewalDate,
-      category: clearCategory ? null : category ?? this.category,
-      reminderEnabled: reminderEnabled ?? this.reminderEnabled,
-      reminderDaysBefore: reminderDaysBefore ?? this.reminderDaysBefore,
-      status: status ?? this.status,
-      notes: clearNotes ? null : notes ?? this.notes,
-      notificationId: notificationId ?? this.notificationId,
-      createdAt: createdAt ?? this.createdAt,
-      updatedAt: updatedAt ?? this.updatedAt,
-    );
-  }
 }

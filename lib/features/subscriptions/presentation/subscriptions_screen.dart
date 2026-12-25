@@ -14,10 +14,7 @@ class SubscriptionsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final subscriptionsAsync = ref.watch(subscriptionsProvider);
-    final settings = ref.watch(appSettingsProvider).value;
-    final currency = CurrencyCatalog.byCode(
-      settings?.baseCurrencyCode ?? CurrencyCatalog.fallbackCode,
-    );
+    final currency = ref.watch(baseCurrencyProvider);
     final localeName = ref.watch(deviceLocaleNameProvider);
 
     return Scaffold(

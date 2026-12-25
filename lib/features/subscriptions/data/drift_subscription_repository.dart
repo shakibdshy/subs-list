@@ -22,8 +22,14 @@ class DriftSubscriptionRepository implements SubscriptionRepository {
   @override
   Future<Subscription> create(SubscriptionDraft draft) {
     return _database.transaction(() async {
+      final currentTime = _now();
+      validateSubscriptionDraft(
+        draft,
+        today: dateOnly(currentTime.toLocal()),
+      );
+
       final id = _uuid.v4();
-      final now = _now().toUtc();
+      final now = currentTime.toUtc();
       final nowMillis = now.millisecondsSinceEpoch;
       final name = normalizeName(draft.name);
       final category = normalizeCategory(draft.category);

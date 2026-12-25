@@ -1,5 +1,6 @@
 import 'package:intl/number_symbols_data.dart';
 import 'package:subs_list/core/formatting/calendar_date.dart';
+import 'package:subs_list/features/settings/domain/app_settings.dart';
 import 'package:subs_list/features/settings/domain/currency.dart';
 import 'package:subs_list/features/subscriptions/domain/billing_cycle.dart';
 import 'package:subs_list/features/subscriptions/domain/subscription.dart';
@@ -70,7 +71,7 @@ Map<String, String> groupCategoryLabels(Iterable<Subscription> subscriptions) {
   for (final subscription in categorized) {
     final label = normalizeCategory(subscription.category);
     if (label == null) continue;
-    grouped[label.toLowerCase()] = label;
+    grouped[categoryComparisonKey(label)] = label;
   }
   return grouped;
 }
@@ -182,6 +183,33 @@ Set<String> _currencySymbolsFor(Currency currency) {
     '฿',
     '₪',
   };
+}
+
+void validateSubscriptionDraft(
+  SubscriptionDraft draft, {
+  required DateTime today,
+}) {
+  String? error;
+  error ??= validateSubscriptionName(draft.name);
+  if (draft.priceMinor < 0 ||
+      draft.priceMinor > SubscriptionLimits.maxPriceMinorUnits) {
+    error ??= 'Enter a smaller price.';
+  }
+  error ??= validateCycleCount(draft.billingCycle.count);
+  error ??= validateNextRenewalDate(
+    date: draft.nextRenewalDate,
+    today: today,
+  );
+  if (draft.reminderDaysBefore < SettingsDefaults.minReminderDays ||
+      draft.reminderDaysBefore > SettingsDefaults.maxReminderDays) {
+    error ??=
+        'Reminder Lead Time must be between '
+        '${SettingsDefaults.minReminderDays} and '
+        '${SettingsDefaults.maxReminderDays} days.';
+  }
+  error ??= validateNotes(draft.notes);
+
+  if (error != null) throw ArgumentError(error);
 }
 
 bool isCustomBillingCycleUnitAllowed(BillingCycleUnit unit) {

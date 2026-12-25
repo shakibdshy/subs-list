@@ -34,7 +34,9 @@ Future<TestApp> createTestApp({
       appDatabaseProvider.overrideWithValue(database),
       deviceLocaleNameProvider.overrideWithValue(localeName),
       deviceLocaleCurrencyCodeProvider.overrideWithValue(defaultCurrencyCode),
-      todayProvider.overrideWithValue(today ?? DateTime(2026, 12, 24)),
+      nowProvider.overrideWithValue(
+        () => today ?? DateTime(2026, 12, 24, 12),
+      ),
     ],
   );
 
