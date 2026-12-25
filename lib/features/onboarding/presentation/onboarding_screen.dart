@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:subs_list/features/settings/domain/currency.dart';
 import 'package:subs_list/features/settings/presentation/currency_picker.dart';
@@ -41,13 +42,20 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                   alignment: Alignment.centerLeft,
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(18),
-                    child: Image.asset(
-                      'assets/branding/app_icon.png',
-                      width: 72,
-                      height: 72,
-                      cacheWidth: 144,
-                      cacheHeight: 144,
-                      semanticLabel: 'Subs List',
+                    child: Builder(
+                      builder: (context) {
+                        final cacheSize =
+                            (72 * MediaQuery.devicePixelRatioOf(context))
+                                .round();
+                        return Image.asset(
+                          'assets/branding/app_icon.png',
+                          width: 72,
+                          height: 72,
+                          cacheWidth: cacheSize,
+                          cacheHeight: cacheSize,
+                          semanticLabel: 'Subs List',
+                        );
+                      },
                     ),
                   ),
                 ),
@@ -111,7 +119,18 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                     ),
                   ),
                 ),
-                const SizedBox(height: 32),
+                const SizedBox(height: 8),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton(
+                    key: const Key('onboarding-privacy-policy'),
+                    onPressed: _isSubmitting
+                        ? null
+                        : () => context.push('/privacy'),
+                    child: const Text('Privacy policy'),
+                  ),
+                ),
+                const SizedBox(height: 24),
                 FilledButton(
                   key: const Key('onboarding-get-started'),
                   onPressed: _isSubmitting ? null : _completeOnboarding,

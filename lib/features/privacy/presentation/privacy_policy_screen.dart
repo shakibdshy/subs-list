@@ -1,11 +1,12 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:subs_list/features/privacy/presentation/support_screen.dart';
 
 class PrivacyPolicyScreen extends StatelessWidget {
   const PrivacyPolicyScreen({super.key});
 
   static const effectiveDate = 'December 25, 2026';
-  static const supportUrl = 'https://github.com/shakibdshy/subs-list/issues';
+  static const supportUrl = AppSupport.publicUrl;
 
   @override
   Widget build(BuildContext context) {
@@ -129,8 +130,13 @@ class PrivacyPolicyScreen extends StatelessWidget {
                 const _PolicySection(
                   title: 'Security and device protection',
                   paragraphs: [
-                    'Your data is protected by the operating system app sandbox '
-                        'and device encryption.',
+                    'On Android, iOS, and macOS, data is protected by the '
+                        'operating system app sandbox and device encryption '
+                        'where available. On Windows and Linux, data is '
+                        'protected by your OS account and disk encryption if '
+                        'you have enabled it. On the web, data is stored in '
+                        'your browser\'s origin storage and protected by your '
+                        'browser and device security.',
                     'Milestone 1 has no app-level encryption and no biometric or '
                         'PIN app lock. Anyone who can unlock your device and '
                         'open the app can view your Subscription data.',

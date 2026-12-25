@@ -9,7 +9,6 @@ void retrySettingsAndDatabase(WidgetRef ref) {
 }
 
 void retrySubscriptionData(WidgetRef ref) {
-  retrySettingsAndDatabase(ref);
   ref.invalidate(subscriptionRepositoryProvider);
   ref.invalidate(subscriptionsProvider);
 }

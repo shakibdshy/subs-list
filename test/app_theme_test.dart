@@ -19,6 +19,7 @@ void main() {
         (scheme.onSurface, scheme.surface),
         (scheme.onSurfaceVariant, scheme.surface),
         (scheme.onPrimary, scheme.primary),
+        (scheme.onPrimaryContainer, scheme.primaryContainer),
         (scheme.onError, scheme.error),
         (scheme.onSecondaryContainer, scheme.secondaryContainer),
         (scheme.onErrorContainer, scheme.errorContainer),

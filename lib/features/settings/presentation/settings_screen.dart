@@ -377,9 +377,13 @@ class _SettingsView extends ConsumerWidget {
               _AboutSection(
                 title: 'Data protection',
                 body:
-                    'Data is protected by the OS app sandbox and device '
-                    'encryption. Subs List has no app-level encryption or a '
-                    'biometric/PIN app lock in Milestone 1.',
+                    'On Android, iOS, and macOS, data is protected by the OS '
+                    'app sandbox and device encryption where available. On '
+                    'Windows and Linux it is protected by your OS account and '
+                    'any disk encryption you enable. On the web it is stored '
+                    'in browser origin storage protected by your browser and '
+                    'device security. Subs List has no app-level encryption or '
+                    'a biometric/PIN app lock in Milestone 1.',
               ),
               SizedBox(height: 16),
               _AboutSection(

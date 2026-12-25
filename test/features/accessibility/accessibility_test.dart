@@ -201,6 +201,13 @@ void main() {
     await tester.tap(find.text('Netflix'));
     await tester.pumpAndSettle();
     expect(find.byTooltip('Edit Subscription'), findsOneWidget);
+    expect(
+      tester
+          .getSemantics(find.byTooltip('Edit Subscription'))
+          .getSemanticsData()
+          .tooltip,
+      'Edit Subscription',
+    );
     await tester.pageBack();
     await tester.pumpAndSettle();
 

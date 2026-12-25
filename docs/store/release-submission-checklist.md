@@ -5,14 +5,14 @@ Date: 2026-12-25
 ## Repository release gates
 
 - [x] `flutter analyze` clean.
-- [x] `flutter test` green (170+ tests covering domain, persistence, flows, reminders, accessibility, platform configuration).
+- [x] `flutter test` green (185 tests covering domain, persistence, flows, reminders, accessibility, platform configuration).
 - [x] CI matrix green for analyze/test, web + Android, macOS + iOS, Windows, and Linux.
-- [x] Release web build succeeds and includes SPA fallback (`web/_redirects`).
+- [x] Release web build succeeds with local CanvasKit and bundled Roboto (`flutter build web --release --no-web-resources-cdn`) and includes SPA fallback (`web/_redirects`). Browser network check confirmed all requests are same-origin to `subs-list.pages.dev` (no gstatic/CDN requests).
 - [x] macOS release build succeeds; real notification gateway integration smoke test passes.
 - [x] iOS release build succeeds with `--no-codesign`.
-- [x] Android debug build succeeds; real gateway scheduling, inexact alarm mode, and reboot rescheduling verified on emulator.
-- [x] Windows and Linux release builds verified by GitHub Actions.
-- [x] Privacy policy exists in-app at `/privacy` and is reachable as a public route.
+- [x] Android debug build and release AAB build succeed; real gateway scheduling, inexact alarm mode, and reboot rescheduling verified on emulator.
+- [x] Windows and Linux release builds verified by GitHub Actions (desktop launch smoke test is not available on this macOS host; noted as deferred).
+- [x] Privacy policy exists in-app at `/privacy` and is reachable as a public route; public support page exists at `/support` and returned 200 on production.
 - [x] App icon, splash screen, and "Subs List" display name configured for all targets.
 - [x] Accessibility guidelines and 2.0 text-scale overflow tests pass for key screens.
 - [x] Web visual QA completed on the release build (see `docs/verification/ui-visual-qa.md`).
@@ -34,8 +34,8 @@ Date: 2026-12-25
 - [x] **macOS:** release build launches; real notification contract test scheduled, listed, and cancelled a notification.
 - [x] **Android emulator:** real notification alarm scheduled with inexact window; reboot rescheduled pending reminder.
 - [x] **Chrome (local release build):** onboarding through Settings visual QA and persistence check.
-- [ ] **iOS simulator/device:** install signed or simulator build, complete permission allow/deny flows, confirm notification delivery.
-- [ ] **Windows / Linux:** launch CI-produced builds on a machine with a desktop session and confirm startup/layout.
+- [ ] **iOS simulator/device:** interactive permission/delivery smoke was not executed on this host; release simulator/device build compiles and iOS launch assets are configured. Deferred to final manual device QA.
+- [ ] **Windows / Linux:** CI builds pass; launch smoke could not be executed on this macOS-only host and is deferred to a Windows/Linux desktop session.
 
 ## Manual store follow-ups
 
@@ -44,11 +44,11 @@ outside repository implementation:
 
 - [ ] Apple Developer Program enrollment, certificates/provisioning, App Store Connect record, TestFlight upload, screenshots, privacy answers, review submission.
 - [ ] Google Play Console enrollment, release keystore/Play App Signing, signed AAB upload, internal testing, store listing, Data safety/content rating forms, review submission.
-- [ ] Replace the draft support/contact placeholders in `docs/store/` with the final support email if required by the store forms.
 - [ ] Capture final store screenshots and feature graphic on required device sizes.
 
 ## Remaining Milestone 1 blockers
 
-None in code or configuration. The unchecked items above are account
-enrollment, signing credentials, physical-device interactive checks, and
-store submission actions.
+No code or configuration blockers remain. Deferred items are explicitly
+manual: account enrollment, signing credentials, store submission, iOS
+device interactive permission/delivery QA, Windows/Linux desktop launch QA,
+and the remaining physical-device reminder checks.

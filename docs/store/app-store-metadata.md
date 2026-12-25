@@ -34,12 +34,12 @@ Subs List is a local-first subscription tracker for Android, iOS, macOS, web, Wi
 - On Windows, Linux, and web, see Due Soon and upcoming renewal indicators in-app while the app is open.
 - Switch between light, dark, and system themes.
 
-Privacy is built in. Your data stays on your device. There are no accounts, no analytics, no tracking, no advertising SDKs, and no network calls. Milestone 1 has no backup or export, and data is protected by the OS app sandbox and device encryption (there is no app-level encryption or biometric/PIN app lock yet).
+Privacy is built in. Your data stays on your device. There are no accounts, no analytics, no tracking, no advertising SDKs, and no network calls. Milestone 1 has no backup or export. On Android, iOS, and macOS, data is protected by the OS app sandbox and device encryption where available; on Windows/Linux by your OS account and disk encryption if enabled; and on web by browser origin storage and device security. There is no app-level encryption or biometric/PIN app lock yet.
 
 **Keywords (100 characters max):**
 subscription,tracker,renewal,reminder,budget,expense,recurring,bills,subscriptions
 
-**Support URL:** `https://github.com/shakibdshy/subs-list/issues`
+**Support URL:** `https://subs-list.pages.dev/support`
 
 **Marketing URL:** `https://subs-list.pages.dev`
 

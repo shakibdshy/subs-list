@@ -32,13 +32,13 @@ Subs List is a local-first subscription tracker for Android and all your devices
 - See Due Soon and upcoming renewal indicators in-app on every platform.
 - Switch between light, dark, and system themes.
 
-Privacy is built in. Your data stays on your device. There are no accounts, no analytics, no tracking, no advertising SDKs, and no network calls. Milestone 1 has no backup or export. Your data is protected by the Android app sandbox and device encryption; there is no app-level encryption or biometric/PIN app lock yet.
+Privacy is built in. Your data stays on your device. There are no accounts, no analytics, no tracking, no advertising SDKs, and no network calls. Milestone 1 has no backup or export. Your data is protected by the Android app sandbox and device encryption where available; there is no app-level encryption or biometric/PIN app lock yet.
 
-**Support URL:** `https://github.com/shakibdshy/subs-list/issues`
+**Support URL:** `https://subs-list.pages.dev/support`
 
 **Privacy Policy URL:** `https://subs-list.pages.dev/privacy`
 
-**Contact email:** Add the developer support email in Play Console before submission (manual follow-up).
+**Contact email:** `shakibdshy@gmail.com`
 
 ## Data safety
 

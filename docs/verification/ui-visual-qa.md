@@ -25,6 +25,10 @@ Production deployment at `https://subs-list.pages.dev` was also verified:
   into the app.
 - `/subscriptions` deep-links to the Subscriptions tab after reload.
 - A created Subscription and its totals persist across a full reload.
+- Browser network inspection confirmed all requests stay on `subs-list.pages.dev`
+  (local CanvasKit and bundled Roboto; no gstatic/CDN requests).
+- `/support` loads publicly before onboarding, showing the support email and
+  GitHub profile, and links back into the app.
 
 No clipping, overflow, or misaligned surfaces were observed.
 

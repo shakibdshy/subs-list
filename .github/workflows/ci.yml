@@ -34,8 +34,9 @@ jobs:
           channel: stable
           cache: true
       - run: flutter pub get
-      - run: flutter build web --release
+      - run: flutter build web --release --no-web-resources-cdn
       - run: flutter build apk --debug
+      - run: flutter build appbundle --release
 
   build-macos-and-ios:
     name: Build macOS and iOS

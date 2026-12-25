@@ -62,6 +62,28 @@ void main() {
     expect(find.byKey(const Key('subscriptions-screen')), findsOneWidget);
   });
 
+  testWidgets('falls back to onboarding for non-public deep links', (
+    tester,
+  ) async {
+    setTestViewport(tester, const Size(390, 844));
+    tester.binding.platformDispatcher.defaultRouteNameTestValue =
+        '/subscriptions';
+    addTearDown(
+      tester.binding.platformDispatcher.clearDefaultRouteNameTestValue,
+    );
+    final app = await createTestApp(
+      settings: AppSettings.defaults(
+        baseCurrencyCode: 'USD',
+        onboardingComplete: false,
+      ),
+    );
+
+    await pumpTestApp(tester, app);
+
+    expect(find.byKey(const Key('onboarding-screen')), findsOneWidget);
+    expect(find.byKey(const Key('app-error-screen')), findsNothing);
+  });
+
   testWidgets('opens an initial deep-link route', (tester) async {
     setTestViewport(tester, const Size(390, 844));
     tester.binding.platformDispatcher.defaultRouteNameTestValue =
@@ -86,15 +108,9 @@ Future<void> _pumpOnboardedApp(WidgetTester tester) async {
   await pumpTestApp(tester, app);
 }
 
-Future<void> _tapPhoneDestination(
-  WidgetTester tester,
-  String label,
-) async {
+Future<void> _tapPhoneDestination(WidgetTester tester, String label) async {
   await tester.tap(
-    find.descendant(
-      of: find.byType(NavigationBar),
-      matching: find.text(label),
-    ),
+    find.descendant(of: find.byType(NavigationBar), matching: find.text(label)),
   );
   await tester.pumpAndSettle();
 }

@@ -25,12 +25,18 @@ class AppLoadingScreen extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               ExcludeSemantics(
-                child: Image.asset(
-                  'assets/branding/splash_logo.png',
-                  width: 112,
-                  height: 112,
-                  cacheWidth: 224,
-                  cacheHeight: 224,
+                child: Builder(
+                  builder: (context) {
+                    final cacheSize =
+                        (112 * MediaQuery.devicePixelRatioOf(context)).round();
+                    return Image.asset(
+                      'assets/branding/splash_logo.png',
+                      width: 112,
+                      height: 112,
+                      cacheWidth: cacheSize,
+                      cacheHeight: cacheSize,
+                    );
+                  },
                 ),
               ),
               const SizedBox(height: 20),
@@ -60,11 +66,7 @@ class AppLoadingScreen extends StatelessWidget {
 }
 
 class AppLoadErrorScreen extends StatelessWidget {
-  const AppLoadErrorScreen({
-    required this.onRetry,
-    this.error,
-    super.key,
-  });
+  const AppLoadErrorScreen({required this.onRetry, this.error, super.key});
 
   final VoidCallback onRetry;
   final Object? error;
@@ -79,20 +81,18 @@ class AppLoadErrorScreen extends StatelessWidget {
     return Scaffold(
       key: const Key('app-error-screen'),
       body: Center(
-        child: SingleChildScrollView(
-          child: LoadErrorView(
-            title: isStorageUnavailable
-                ? 'Storage is unavailable'
-                : "Subs List couldn't load your data.",
-            message: isStorageUnavailable
-                ? 'Subs List needs browser storage to save your Subscriptions. '
-                      'Enable site storage or leave private browsing, then retry.\n\n'
-                      '$diagnostic'
-                : 'Your data has not been changed. Check available storage and '
-                      'try again.\n\n'
-                      '$diagnostic',
-            onRetry: onRetry,
-          ),
+        child: LoadErrorView(
+          title: isStorageUnavailable
+              ? 'Storage is unavailable'
+              : "Subs List couldn't load your data.",
+          message: isStorageUnavailable
+              ? 'Subs List needs browser storage to save your Subscriptions. '
+                    'Enable site storage or leave private browsing, then retry.\n\n'
+                    '$diagnostic'
+              : 'Your data has not been changed. Check available storage and '
+                    'try again.\n\n'
+                    '$diagnostic',
+          onRetry: onRetry,
         ),
       ),
     );

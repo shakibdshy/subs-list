@@ -8,6 +8,7 @@ import 'package:subs_list/app/startup_screens.dart';
 import 'package:subs_list/app/theme.dart';
 import 'package:subs_list/features/onboarding/presentation/onboarding_screen.dart';
 import 'package:subs_list/features/privacy/presentation/privacy_policy_screen.dart';
+import 'package:subs_list/features/privacy/presentation/support_screen.dart';
 import 'package:subs_list/features/settings/presentation/settings_providers.dart';
 import 'package:subs_list/features/subscriptions/presentation/subscription_lifecycle_host.dart';
 
@@ -82,8 +83,14 @@ class _OnboardingAppState extends State<_OnboardingApp> {
     final routeName = kIsWeb
         ? Uri.base.path
         : WidgetsBinding.instance.platformDispatcher.defaultRouteName;
+    final publicLocation = switch (routeName) {
+      '/privacy' => '/privacy',
+      '/support' => '/support',
+      _ => '/',
+    };
     _router = GoRouter(
-      initialLocation: routeName == '/privacy' ? '/privacy' : '/',
+      initialLocation: publicLocation,
+      overridePlatformDefaultLocation: true,
       routes: [
         GoRoute(
           path: '/',
@@ -94,6 +101,10 @@ class _OnboardingAppState extends State<_OnboardingApp> {
         GoRoute(
           path: '/privacy',
           builder: (context, state) => const PrivacyPolicyScreen(),
+        ),
+        GoRoute(
+          path: '/support',
+          builder: (context, state) => const SupportScreen(),
         ),
       ],
     );
