@@ -67,11 +67,17 @@ class _SubscriptionsScreenState extends ConsumerState<SubscriptionsScreen> {
               (left, right) =>
                   left.value.toLowerCase().compareTo(right.value.toLowerCase()),
             );
-          final selectedCategory =
+          final categoryStillAvailable =
               _categoryFilter != null &&
-                  categoryOptions.any(
-                    (entry) => entry.key == _categoryFilter,
-                  )
+              categoryOptions.any((entry) => entry.key == _categoryFilter);
+          if (_categoryFilter != null && !categoryStillAvailable) {
+            final staleFilter = _categoryFilter;
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (!mounted || _categoryFilter != staleFilter) return;
+              setState(() => _categoryFilter = null);
+            });
+          }
+          final selectedCategory = categoryStillAvailable
               ? _categoryFilter
               : null;
 
@@ -99,7 +105,7 @@ class _SubscriptionsScreenState extends ConsumerState<SubscriptionsScreen> {
                 onChanged: (_) => setState(() {}),
                 decoration: const InputDecoration(
                   prefixIcon: Icon(Icons.search),
-                  hintText: 'Search Subscriptions',
+                  labelText: 'Search Subscriptions',
                   border: OutlineInputBorder(),
                 ),
               ),
@@ -112,7 +118,6 @@ class _SubscriptionsScreenState extends ConsumerState<SubscriptionsScreen> {
                       child: DropdownButton<SubscriptionStatus?>(
                         key: const Key('subscriptions-status-filter'),
                         value: _statusFilter,
-                        isDense: true,
                         isExpanded: true,
                         items: [
                           const DropdownMenuItem<SubscriptionStatus?>(
@@ -137,7 +142,6 @@ class _SubscriptionsScreenState extends ConsumerState<SubscriptionsScreen> {
                       child: DropdownButton<String?>(
                         key: const Key('subscriptions-category-filter'),
                         value: selectedCategory,
-                        isDense: true,
                         isExpanded: true,
                         items: [
                           const DropdownMenuItem<String?>(
@@ -162,7 +166,6 @@ class _SubscriptionsScreenState extends ConsumerState<SubscriptionsScreen> {
                       child: DropdownButton<_SubscriptionSort>(
                         key: const Key('subscriptions-sort'),
                         value: _sort,
-                        isDense: true,
                         isExpanded: true,
                         items: [
                           for (final sort in _SubscriptionSort.values)
@@ -269,20 +272,27 @@ class _FilterBox extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
-      decoration: BoxDecoration(
-        border: Border.all(color: theme.colorScheme.outlineVariant),
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Row(
-        children: [
-          SizedBox(
-            width: 78,
-            child: Text('$label:', style: theme.textTheme.labelMedium),
-          ),
-          Expanded(child: child),
-        ],
+    return Semantics(
+      label: '$label filter',
+      container: true,
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 48),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+        decoration: BoxDecoration(
+          border: Border.all(color: theme.colorScheme.outlineVariant),
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Row(
+          children: [
+            ExcludeSemantics(
+              child: SizedBox(
+                width: 78,
+                child: Text('$label:', style: theme.textTheme.labelMedium),
+              ),
+            ),
+            Expanded(child: child),
+          ],
+        ),
       ),
     );
   }

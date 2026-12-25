@@ -282,6 +282,269 @@ void main() {
     final field = tester.widget<TextField>(searchField);
     expect(field.controller?.text, isEmpty);
   });
+
+  testWidgets(
+    'sorts by normalized Monthly Equivalent across mixed billing cycles',
+    (tester) async {
+      setTestViewport(tester, const Size(1000, 900));
+      final app = await createTestApp(
+        settings: AppSettings.defaults(
+          baseCurrencyCode: 'USD',
+          onboardingComplete: true,
+        ),
+      );
+      final yearly = await _seed(
+        app,
+        name: 'Yearly Big',
+        priceMinor: 12000,
+        cycle: BillingCycle.yearly,
+        nextRenewalDate: DateTime(2026, 12, 31),
+      );
+      final weekly = await _seed(
+        app,
+        name: 'Weekly Small',
+        priceMinor: 500,
+        cycle: BillingCycle.weekly,
+        nextRenewalDate: DateTime(2026, 12, 31),
+      );
+      final monthly = await _seed(
+        app,
+        name: 'Monthly Middle',
+        priceMinor: 2000,
+        cycle: BillingCycle.monthly,
+        nextRenewalDate: DateTime(2026, 12, 31),
+      );
+
+      await pumpTestApp(tester, app);
+      await _openSubscriptions(tester);
+
+      String order() {
+        final entries = [
+          (name: 'Yearly Big', id: yearly.id),
+          (name: 'Weekly Small', id: weekly.id),
+          (name: 'Monthly Middle', id: monthly.id),
+        ].map((item) {
+          final top = tester
+              .getTopLeft(find.byKey(Key('subscription-row-${item.id}')))
+              .dy;
+          return (name: item.name, top: top);
+        }).toList()..sort((left, right) => left.top.compareTo(right.top));
+        return entries.map((entry) => entry.name).join(',');
+      }
+
+      // Monthly equivalents: Monthly 2000, Yearly 1000, Weekly ~2167.
+      await _selectDropdown(
+        tester,
+        const Key('subscriptions-sort'),
+        'Monthly Equivalent',
+      );
+      expect(order(), 'Weekly Small,Monthly Middle,Yearly Big');
+    },
+  );
+
+  testWidgets('clears Status and Category filters from the no-results state', (
+    tester,
+  ) async {
+    setTestViewport(tester, const Size(1000, 900));
+    final app = await createTestApp(
+      settings: AppSettings.defaults(
+        baseCurrencyCode: 'USD',
+        onboardingComplete: true,
+      ),
+    );
+    final active = await _seed(
+      app,
+      name: 'Active Entertainment',
+      category: 'Entertainment',
+    );
+    final paused = await _seed(
+      app,
+      name: 'Paused Entertainment',
+      category: 'Entertainment',
+      status: SubscriptionStatus.paused,
+    );
+
+    await pumpTestApp(tester, app);
+    await _openSubscriptions(tester);
+
+    final statusDropdown = find.byKey(
+      const Key('subscriptions-status-filter'),
+    );
+    final categoryDropdown = find.byKey(
+      const Key('subscriptions-category-filter'),
+    );
+    expect(
+      tester.widget<DropdownButton<SubscriptionStatus?>>(statusDropdown).value,
+      isNull,
+    );
+    expect(
+      tester.widget<DropdownButton<String?>>(categoryDropdown).value,
+      isNull,
+    );
+
+    await _selectDropdown(
+      tester,
+      const Key('subscriptions-status-filter'),
+      'Active',
+    );
+    await _selectDropdown(
+      tester,
+      const Key('subscriptions-category-filter'),
+      'Entertainment',
+    );
+    expect(find.byKey(Key('subscription-row-${active.id}')), findsOneWidget);
+    expect(find.byKey(Key('subscription-row-${paused.id}')), findsNothing);
+
+    await _selectDropdown(
+      tester,
+      const Key('subscriptions-status-filter'),
+      'Canceled',
+    );
+    expect(find.byKey(const Key('subscriptions-no-results')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('subscriptions-clear-filters')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('subscriptions-no-results')), findsNothing);
+    expect(find.byKey(Key('subscription-row-${active.id}')), findsOneWidget);
+    expect(find.byKey(Key('subscription-row-${paused.id}')), findsOneWidget);
+    expect(
+      tester.widget<DropdownButton<SubscriptionStatus?>>(statusDropdown).value,
+      isNull,
+    );
+    expect(
+      tester.widget<DropdownButton<String?>>(categoryDropdown).value,
+      isNull,
+    );
+  });
+
+  testWidgets('drops a Category filter when that Category disappears', (
+    tester,
+  ) async {
+    setTestViewport(tester, const Size(1000, 900));
+    final app = await createTestApp(
+      settings: AppSettings.defaults(
+        baseCurrencyCode: 'USD',
+        onboardingComplete: true,
+      ),
+    );
+    final netflix = await _seed(
+      app,
+      name: 'Netflix',
+      category: 'Entertainment',
+    );
+
+    await pumpTestApp(tester, app);
+    await _openSubscriptions(tester);
+    await _selectDropdown(
+      tester,
+      const Key('subscriptions-category-filter'),
+      'Entertainment',
+    );
+    expect(find.byKey(Key('subscription-row-${netflix.id}')), findsOneWidget);
+
+    final repository = app.container.read(subscriptionRepositoryProvider);
+    await repository.update(
+      netflix.id,
+      SubscriptionDraft(
+        name: netflix.name,
+        priceMinor: netflix.priceMinor,
+        billingCycle: netflix.billingCycle,
+        nextRenewalDate: netflix.nextRenewalDate,
+        category: 'Utilities',
+        reminderEnabled: netflix.reminderEnabled,
+        reminderDaysBefore: netflix.reminderDaysBefore,
+        notes: netflix.notes,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final categoryDropdown = find.byKey(
+      const Key('subscriptions-category-filter'),
+    );
+    expect(
+      tester.widget<DropdownButton<String?>>(categoryDropdown).value,
+      isNull,
+    );
+
+    final token = await _seed(
+      app,
+      name: 'Token',
+      category: 'Entertainment',
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      tester.widget<DropdownButton<String?>>(categoryDropdown).value,
+      isNull,
+    );
+    expect(find.byKey(Key('subscription-row-${netflix.id}')), findsOneWidget);
+    expect(find.byKey(Key('subscription-row-${token.id}')), findsOneWidget);
+  });
+
+  testWidgets('operates search, filters, and sort at phone width', (
+    tester,
+  ) async {
+    setTestViewport(tester, const Size(390, 844));
+    final app = await createTestApp(
+      settings: AppSettings.defaults(
+        baseCurrencyCode: 'USD',
+        onboardingComplete: true,
+      ),
+    );
+    final netflix = await _seed(
+      app,
+      name: 'Netflix',
+      category: 'Entertainment',
+    );
+    final gym = await _seed(app, name: 'Gym', category: 'Health');
+
+    await pumpTestApp(tester, app);
+    await _openSubscriptions(tester);
+
+    await tester.enterText(
+      find.byKey(const Key('subscriptions-search')),
+      'net',
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(Key('subscription-row-${netflix.id}')), findsOneWidget);
+    expect(find.byKey(Key('subscription-row-${gym.id}')), findsNothing);
+
+    await _selectDropdown(
+      tester,
+      const Key('subscriptions-status-filter'),
+      'Active',
+    );
+    await _selectDropdown(
+      tester,
+      const Key('subscriptions-sort'),
+      'Name',
+    );
+    expect(tester.takeException(), isNull);
+    expect(find.byKey(Key('subscription-row-${netflix.id}')), findsOneWidget);
+  });
+
+  testWidgets('exposes labeled, 48dp filter controls', (tester) async {
+    setTestViewport(tester, const Size(1000, 900));
+    final semantics = tester.ensureSemantics();
+    final app = await createTestApp(
+      settings: AppSettings.defaults(
+        baseCurrencyCode: 'USD',
+        onboardingComplete: true,
+      ),
+    );
+    await _seed(app, name: 'Netflix', category: 'Entertainment');
+
+    await pumpTestApp(tester, app);
+    await _openSubscriptions(tester);
+
+    expect(find.bySemanticsLabel(RegExp('Status filter')), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('Category filter')), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('Sort filter')), findsOneWidget);
+    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+    await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+    semantics.dispose();
+  });
 }
 
 Future<Subscription> _seed(
@@ -290,6 +553,7 @@ Future<Subscription> _seed(
   String? category,
   String? notes,
   int priceMinor = 1000,
+  BillingCycle cycle = BillingCycle.monthly,
   DateTime? nextRenewalDate,
   SubscriptionStatus status = SubscriptionStatus.active,
 }) async {
@@ -298,7 +562,7 @@ Future<Subscription> _seed(
     SubscriptionDraft(
       name: name,
       priceMinor: priceMinor,
-      billingCycle: BillingCycle.monthly,
+      billingCycle: cycle,
       nextRenewalDate: nextRenewalDate ?? DateTime(2026, 12, 31),
       category: category,
       reminderEnabled: true,
