@@ -187,29 +187,19 @@ class _SubscriptionActions extends ConsumerWidget {
   }
 
   Future<void> _confirmCancel(BuildContext context, WidgetRef ref) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Mark Subscription canceled?'),
-        content: const Text(
+    if (!await _confirm(
+      context,
+      title: 'Mark Subscription canceled?',
+      content:
           'This removes its Next Renewal Date and stops its schedule. You can '
           'reactivate it by editing and choosing a new Next Renewal Date.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            key: const Key('confirm-cancel-subscription'),
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('Mark canceled'),
-          ),
-        ],
-      ),
-    );
+      confirmLabel: 'Mark canceled',
+      confirmKey: const Key('confirm-cancel-subscription'),
+    )) {
+      return;
+    }
+    if (!context.mounted) return;
 
-    if (confirmed != true || !context.mounted) return;
     await _runAction(
       context,
       () => ref.read(subscriptionRepositoryProvider).cancel(subscription.id),
@@ -217,42 +207,56 @@ class _SubscriptionActions extends ConsumerWidget {
   }
 
   Future<void> _confirmDelete(BuildContext context, WidgetRef ref) async {
+    if (!await _confirm(
+      context,
+      title: 'Delete Subscription?',
+      content: 'This permanently removes the Subscription and cannot be undone.',
+      confirmLabel: 'Delete',
+      confirmKey: const Key('confirm-delete-subscription'),
+    )) {
+      return;
+    }
+    if (!context.mounted) return;
+
+    await _runAction(context, () async {
+      await ref.read(subscriptionRepositoryProvider).delete(subscription.id);
+      if (!context.mounted) return;
+      context.go('/subscriptions');
+    });
+  }
+
+  Future<bool> _confirm(
+    BuildContext context, {
+    required String title,
+    required String content,
+    required String confirmLabel,
+    required Key confirmKey,
+  }) async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Delete Subscription?'),
-        content: const Text(
-          'This permanently removes the Subscription and cannot be undone.',
-        ),
+        title: Text(title),
+        content: Text(content),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
             child: const Text('Cancel'),
           ),
           FilledButton(
-            key: const Key('confirm-delete-subscription'),
+            key: confirmKey,
             onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('Delete'),
+            child: Text(confirmLabel),
           ),
         ],
       ),
     );
 
-    if (confirmed != true || !context.mounted) return;
-
-    try {
-      await ref.read(subscriptionRepositoryProvider).delete(subscription.id);
-      if (!context.mounted) return;
-      context.go('/subscriptions');
-    } catch (_) {
-      if (!context.mounted) return;
-      _showError(context);
-    }
+    return confirmed == true && context.mounted;
   }
 
   Future<void> _runAction(
     BuildContext context,
-    Future<Object?> Function() action,
+    Future<void> Function() action,
   ) async {
     try {
       await action();

@@ -232,6 +232,50 @@ void main() {
 
     expect(find.textContaining('Feb 28'), findsOneWidget);
   });
+
+  testWidgets('failed save keeps form input and shows an error', (
+    tester,
+  ) async {
+    setTestViewport(tester, const Size(390, 844));
+    final app = await createTestApp(
+      settings: AppSettings.defaults(
+        baseCurrencyCode: 'USD',
+        onboardingComplete: true,
+      ),
+    );
+    await _seedSubscription(
+      app,
+      name: 'Gym',
+      nextRenewalDate: DateTime(2026, 12, 31),
+    );
+
+    await pumpTestApp(tester, app);
+    await _openSubscriptions(tester);
+    await tester.tap(find.text('Gym'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('edit-subscription-button')));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.byKey(const Key('add-subscription-name')),
+      'Changed Name',
+    );
+    await app.database.customStatement(
+      "CREATE TRIGGER fail_subscription_update "
+      "BEFORE UPDATE ON subscriptions "
+      "BEGIN SELECT RAISE(ABORT, 'update failed'); END",
+    );
+
+    await tester.tap(find.byKey(const Key('edit-subscription-save')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('edit-subscription-screen')), findsOneWidget);
+    expect(find.text('Changed Name'), findsOneWidget);
+    expect(
+      find.text('Could not save the Subscription. Please try again.'),
+      findsOneWidget,
+    );
+  });
 }
 
 Future<Subscription> _seedSubscription(

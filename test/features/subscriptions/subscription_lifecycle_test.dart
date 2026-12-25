@@ -232,6 +232,50 @@ void main() {
     expect(reloaded!.name, 'Netflix');
     expect(reloaded.nextRenewalDate, DateTime(2027, 1, 31));
   });
+
+  test('failed update rolls back and leaves the Subscription intact', () async {
+    final created = await repository.create(
+      _draft(name: 'Netflix', nextRenewalDate: DateTime(2027, 1, 31)),
+    );
+    await database.customStatement(
+      "CREATE TRIGGER fail_subscription_update "
+      "BEFORE UPDATE ON subscriptions "
+      "BEGIN SELECT RAISE(ABORT, 'update failed'); END",
+    );
+
+    await expectLater(
+      repository.update(
+        created.id,
+        _draft(
+          name: 'Changed',
+          nextRenewalDate: DateTime(2027, 2, 15),
+        ),
+      ),
+      throwsA(anything),
+    );
+
+    final reloaded = await repository.watchById(created.id).first;
+    expect(reloaded!.name, 'Netflix');
+    expect(reloaded.anchorDate, DateTime(2027, 1, 31));
+    expect(reloaded.nextRenewalDate, DateTime(2027, 1, 31));
+  });
+
+  test('failed delete leaves the Subscription intact', () async {
+    final created = await repository.create(
+      _draft(name: 'Netflix', nextRenewalDate: DateTime(2027, 1, 31)),
+    );
+    await database.customStatement(
+      "CREATE TRIGGER fail_subscription_delete "
+      "BEFORE DELETE ON subscriptions "
+      "BEGIN SELECT RAISE(ABORT, 'delete failed'); END",
+    );
+
+    await expectLater(repository.delete(created.id), throwsA(anything));
+
+    final reloaded = await repository.watchById(created.id).first;
+    expect(reloaded, isNotNull);
+    expect(reloaded!.name, 'Netflix');
+  });
 }
 
 SubscriptionDraft _draft({

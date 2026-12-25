@@ -45,6 +45,7 @@ class _SubscriptionFormScreenState
   BillingCycleUnit _customUnit = BillingCycleUnit.month;
   SubscriptionStatus _status = SubscriptionStatus.active;
   DateTime? _nextRenewalDate;
+  bool _dateWasPicked = false;
   String? _dateError;
   bool _isSaving = false;
 
@@ -69,6 +70,19 @@ class _SubscriptionFormScreenState
       _customUnit = isCustomBillingCycleUnitAllowed(existing.billingCycle.unit)
           ? existing.billingCycle.unit
           : BillingCycleUnit.month;
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant SubscriptionFormScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final existing = widget.existing;
+    if (existing == null || _dateWasPicked) return;
+
+    final previous = oldWidget.existing;
+    if (previous?.nextRenewalDate != existing.nextRenewalDate &&
+        _status != SubscriptionStatus.canceled) {
+      _nextRenewalDate = existing.nextRenewalDate;
     }
   }
 
@@ -391,6 +405,7 @@ class _SubscriptionFormScreenState
     if (selected == null || !mounted) return;
     setState(() {
       _nextRenewalDate = selected;
+      _dateWasPicked = true;
       _dateError = null;
     });
   }

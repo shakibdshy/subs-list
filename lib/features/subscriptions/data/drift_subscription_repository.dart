@@ -93,32 +93,15 @@ class DriftSubscriptionRepository implements SubscriptionRepository {
       final category = normalizeCategory(draft.category);
       final notes = normalizeNotes(draft.notes);
 
-      final DateTime anchorDate;
-      final DateTime? nextRenewalDate;
-
-      if (draft.status == SubscriptionStatus.canceled) {
-        anchorDate = existing.anchorDate;
-        nextRenewalDate = null;
-      } else {
-        final requestedNext = dateOnly(draft.nextRenewalDate!);
-        final existingNext = existing.nextRenewalDate;
-        final cycleChanged =
-            draft.billingCycle.count != existing.billingCycle.count ||
-            draft.billingCycle.unit != existing.billingCycle.unit;
-        final dateChanged =
-            existingNext == null || dateOnly(existingNext) != requestedNext;
-        final reactivating = existing.status == SubscriptionStatus.canceled;
-
-        final scheduleAnchor = cycleChanged || dateChanged || reactivating
-            ? requestedNext
-            : existing.anchorDate;
-        anchorDate = scheduleAnchor;
-        nextRenewalDate = RenewalCalculator.normalizeNextRenewalDate(
-          anchorDate: scheduleAnchor,
-          cycle: draft.billingCycle,
-          today: today,
-        );
-      }
+      final schedule = RenewalCalculator.resolveScheduleForUpdate(
+        existing: existing,
+        cycle: draft.billingCycle,
+        nextRenewalDate: draft.nextRenewalDate,
+        status: draft.status,
+        today: today,
+      );
+      final anchorDate = schedule.anchorDate;
+      final nextRenewalDate = schedule.nextRenewalDate;
 
       final updated = existing.copyWith(
         name: name,

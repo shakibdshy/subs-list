@@ -2,8 +2,58 @@ import 'dart:math' as math;
 
 import 'package:subs_list/core/formatting/calendar_date.dart';
 import 'package:subs_list/features/subscriptions/domain/billing_cycle.dart';
+import 'package:subs_list/features/subscriptions/domain/subscription.dart';
+import 'package:subs_list/features/subscriptions/domain/subscription_status.dart';
+
+class ResolvedSchedule {
+  const ResolvedSchedule({
+    required this.anchorDate,
+    required this.nextRenewalDate,
+  });
+
+  final DateTime anchorDate;
+  final DateTime? nextRenewalDate;
+}
 
 abstract final class RenewalCalculator {
+  static ResolvedSchedule resolveScheduleForUpdate({
+    required Subscription existing,
+    required BillingCycle cycle,
+    required DateTime? nextRenewalDate,
+    required SubscriptionStatus status,
+    required DateTime today,
+  }) {
+    if (status == SubscriptionStatus.canceled) {
+      return ResolvedSchedule(
+        anchorDate: existing.anchorDate,
+        nextRenewalDate: null,
+      );
+    }
+
+    final requestedNext = dateOnly(nextRenewalDate!);
+    final existingNext = existing.nextRenewalDate;
+    final cycleChanged =
+        cycle.count != existing.billingCycle.count ||
+        cycle.unit != existing.billingCycle.unit;
+    final dateChanged =
+        existingNext == null || dateOnly(existingNext) != requestedNext;
+    final reactivating = existing.status == SubscriptionStatus.canceled;
+
+    final scheduleAnchor = cycleChanged || dateChanged || reactivating
+        ? requestedNext
+        : existing.anchorDate;
+    final normalized = normalizeNextRenewalDate(
+      anchorDate: scheduleAnchor,
+      cycle: cycle,
+      today: dateOnly(today),
+    );
+
+    return ResolvedSchedule(
+      anchorDate: scheduleAnchor,
+      nextRenewalDate: normalized,
+    );
+  }
+
   static DateTime normalizeNextRenewalDate({
     required DateTime anchorDate,
     required BillingCycle cycle,
