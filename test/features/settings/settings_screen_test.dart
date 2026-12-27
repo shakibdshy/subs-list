@@ -4,9 +4,13 @@ import 'package:subs_list/features/settings/domain/app_settings.dart';
 import 'package:subs_list/features/settings/domain/theme_preference.dart';
 import 'package:subs_list/features/settings/presentation/settings_providers.dart';
 
+import '../../support/bundled_fonts.dart';
 import '../../support/test_app.dart';
 
 void main() {
+  // Real font metrics keep layout assertions meaningful.
+  setUpAll(loadBundledFonts);
+
   testWidgets('shows settings defaults and switches theme', (tester) async {
     setTestViewport(tester, const Size(390, 844));
     final app = await createTestApp(

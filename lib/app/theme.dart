@@ -496,6 +496,9 @@ abstract final class SubsListTheme {
       displaySmall: headlineLarge,
       headlineLarge: headlineLarge,
       headlineMedium: headlineMedium,
+      // Slot remapping is deliberate: Flutter widgets read headlineSmall and
+      // titleSmall for controls, so they point at our title and label sizes
+      // rather than adding new sizes. Do not "fix" these to token defaults.
       headlineSmall: titleLarge,
       titleLarge: titleLarge,
       titleMedium: titleMedium,

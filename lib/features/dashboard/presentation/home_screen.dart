@@ -100,7 +100,10 @@ class _HomeContent extends StatelessWidget {
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final wide = constraints.maxWidth >= 768;
+        // Window width, matching the shell's chrome switch: a content-width
+        // decision left a 768–1032px window band rendering phone layout
+        // under desktop chrome, with no Add affordance.
+        final wide = MediaQuery.sizeOf(context).width >= 768;
         return SingleChildScrollView(
           padding: wide
               ? const EdgeInsets.fromLTRB(32, 24, 32, 40)
@@ -786,13 +789,18 @@ class _NextRenewalSection extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(width: 8),
-                      // Mockup price: `font-title text-title-lg`.
-                      Text(
-                        money(subscription.priceMinor),
-                        maxLines: 1,
-                        style: theme.textTheme.titleLarge
-                            ?.copyWith(color: p.onSurface)
-                            .tabular,
+                      // Mockup price: `font-title text-title-lg`. Flexible so
+                      // large prices scale down instead of overflowing.
+                      Flexible(
+                        child: Text(
+                          money(subscription.priceMinor),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.end,
+                          style: theme.textTheme.titleLarge
+                              ?.copyWith(color: p.onSurface)
+                              .tabular,
+                        ),
                       ),
                     ],
                   ),
@@ -1097,16 +1105,20 @@ class _UpcomingSubscriptionCard extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 8),
-                ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 96),
-                  child: Text(
-                    price,
-                    textAlign: TextAlign.end,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.titleMedium
-                        ?.copyWith(color: p.onSurface)
-                        .tabular,
+                // A fixed cap ellipsizes real prices like CHF 1,299.00 at
+                // default scale; shrink-to-fit keeps every digit legible.
+                Flexible(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerRight,
+                    child: Text(
+                      price,
+                      textAlign: TextAlign.end,
+                      maxLines: 1,
+                      style: theme.textTheme.titleMedium
+                          ?.copyWith(color: p.onSurface)
+                          .tabular,
+                    ),
                   ),
                 ),
               ],

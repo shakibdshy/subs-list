@@ -6,9 +6,85 @@ import 'package:subs_list/features/subscriptions/domain/billing_cycle.dart';
 import 'package:subs_list/features/subscriptions/domain/subscription.dart';
 import 'package:subs_list/features/subscriptions/presentation/subscriptions_providers.dart';
 
+import '../../support/bundled_fonts.dart';
 import '../../support/test_app.dart';
 
 void main() {
+  // Real font metrics: the box-glyph test font both hides and fabricates
+  // overflows, so the guidelines below only mean something with the same
+  // fonts the app ships.
+  setUpAll(loadBundledFonts);
+
+  testWidgets('the Calendar meets tap target guidelines', (tester) async {
+    setTestViewport(tester, const Size(390, 844));
+    final semantics = tester.ensureSemantics();
+    final app = await createTestApp(
+      settings: AppSettings.defaults(
+        baseCurrencyCode: 'USD',
+        onboardingComplete: true,
+      ),
+    );
+    await _seed(
+      app,
+      name: 'Netflix',
+      category: 'Entertainment',
+      nextRenewalDate: DateTime(2026, 12, 26),
+    );
+
+    await pumpTestApp(tester, app);
+    await _openTab(tester, 'Calendar');
+    // Every day cell, month-nav circle, and mode segment.
+    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+    await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+    semantics.dispose();
+  });
+
+  testWidgets('desktop band widths avoid overflow on Calendar and Home', (
+    tester,
+  ) async {
+    final app = await createTestApp(
+      settings: AppSettings.defaults(
+        baseCurrencyCode: 'USD',
+        onboardingComplete: true,
+      ),
+    );
+    await _seed(
+      app,
+      name: 'Adobe Creative Cloud',
+      category: 'Productivity',
+      priceMinor: 5999,
+      nextRenewalDate: DateTime(2026, 12, 26),
+    );
+
+    for (final width in [768.0, 900.0, 1024.0]) {
+      for (final scale in [1.0, 2.0]) {
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        setTestViewport(tester, Size(width, 900));
+        await pumpTestApp(tester, app);
+
+        expect(
+          tester.takeException(),
+          isNull,
+          reason: 'Home at $width @ $scale',
+        );
+        await _openTab(tester, 'Calendar');
+        expect(
+          tester.takeException(),
+          isNull,
+          reason: 'Calendar at $width @ $scale',
+        );
+        await _scrollToEnd(tester);
+        expect(
+          tester.takeException(),
+          isNull,
+          reason: 'Calendar end at $width @ $scale',
+        );
+        await _openTab(tester, 'Home');
+      }
+    }
+  });
+
   testWidgets('key screens meet tap target and labeling guidelines', (
     tester,
   ) async {
@@ -148,6 +224,8 @@ void main() {
     tester,
   ) async {
     setTestViewport(tester, const Size(320, 640));
+    tester.platformDispatcher.textScaleFactorTestValue = 2.0;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     final app = await createTestApp(
       settings: AppSettings.defaults(
         baseCurrencyCode: 'USD',
@@ -155,6 +233,9 @@ void main() {
       ),
     );
     await _seed(app, name: 'Netflix', category: 'Entertainment');
+    // A six-figure price stresses the phone Next-renewal and list rows at
+    // this width and scale.
+    await _seed(app, name: 'Adobe Creative Cloud', priceMinor: 129900);
 
     await pumpTestApp(tester, app);
     expect(tester.takeException(), isNull);
@@ -228,15 +309,17 @@ Future<Subscription> _seed(
   TestApp app, {
   required String name,
   String? category,
+  int priceMinor = 1599,
+  DateTime? nextRenewalDate,
 }) {
   return app.container
       .read(subscriptionRepositoryProvider)
       .create(
         SubscriptionDraft(
           name: name,
-          priceMinor: 1599,
+          priceMinor: priceMinor,
           billingCycle: BillingCycle.monthly,
-          nextRenewalDate: DateTime(2026, 12, 26),
+          nextRenewalDate: nextRenewalDate ?? DateTime(2026, 12, 26),
           category: category,
           reminderEnabled: true,
           reminderDaysBefore: 3,

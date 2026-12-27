@@ -112,7 +112,6 @@ void main() {
     tester,
   ) async {
     // Mockup: the form footer's `w-full` save button.
-    // Mockup: the form footer's `w-full` save button.
     await _pumpHost(
       tester,
       const SizedBox(
@@ -125,7 +124,6 @@ void main() {
       ),
     );
 
-    // Mockup: the form footer's `w-full` save button.
     final button = tester.getRect(find.byType(FilledButton));
     expect(button.width, 300);
   });

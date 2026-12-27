@@ -693,7 +693,7 @@ class FilterPill extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontFamily: 'Instrument Sans',
-                    fontSize: compact ? 12 : 12,
+                    fontSize: 12,
                     height: 16 / 12,
                     fontWeight: FontWeight.w600,
                     letterSpacing: 0.2,
@@ -994,11 +994,3 @@ class AppPageHeader extends StatelessWidget {
   }
 }
 
-/// Maps a SubscriptionStatus label to its localized status badge colors.
-Color statusForeground(CalmPalette p, String status) {
-  return switch (status.toLowerCase()) {
-    'active' => p.onSuccessContainer,
-    'paused' => p.onWarningContainer,
-    _ => p.onSurfaceVariant,
-  };
-}

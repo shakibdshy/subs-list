@@ -3,9 +3,13 @@ import 'package:material_ui/material_ui.dart';
 import 'package:subs_list/app/design/tokens.dart';
 import 'package:subs_list/features/settings/domain/app_settings.dart';
 
+import 'support/bundled_fonts.dart';
 import 'support/test_app.dart';
 
 void main() {
+  // Real font metrics keep layout assertions meaningful.
+  setUpAll(loadBundledFonts);
+
   testWidgets('shows Home with bottom navigation on a phone-sized screen', (
     tester,
   ) async {

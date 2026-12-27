@@ -125,10 +125,10 @@ class _DesktopSidebar extends ConsumerWidget {
                             ],
                           ),
                           alignment: Alignment.center,
-                          child: const Icon(
+                          child: Icon(
                             AppIcons.layers,
                             size: 20,
-                            color: Color(0xFFA3FAEF),
+                            color: p.onPrimaryContainer,
                           ),
                         ),
                         const SizedBox(width: 12),
@@ -310,7 +310,7 @@ class _MobileTopBar extends ConsumerWidget {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
           decoration: BoxDecoration(
-            color: p.glassLowFill.withValues(alpha: 0.75),
+            color: p.glassLowFill,
             border: Border(bottom: BorderSide(color: p.cardBorder)),
           ),
           child: Row(
@@ -323,10 +323,10 @@ class _MobileTopBar extends ConsumerWidget {
                   borderRadius: BorderRadius.circular(12),
                 ),
                 alignment: Alignment.center,
-                child: const Icon(
+                child: Icon(
                   AppIcons.layers,
                   size: 18,
-                  color: Color(0xFFA3FAEF),
+                  color: p.onPrimaryContainer,
                 ),
               ),
               const SizedBox(width: 8),
@@ -348,7 +348,7 @@ class _MobileTopBar extends ConsumerWidget {
                   vertical: 5,
                 ),
                 decoration: BoxDecoration(
-                  color: p.glassLowFill.withValues(alpha: 0.8),
+                  color: p.glassLowFill,
                   borderRadius: BorderRadius.circular(999),
                   border: Border.all(color: p.cardBorder),
                 ),
@@ -382,7 +382,7 @@ class _GlassBottomNav extends StatelessWidget {
         filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
         child: Container(
           decoration: BoxDecoration(
-            color: p.glassLowFill.withValues(alpha: 0.78),
+            color: p.glassLowFill,
             border: Border(top: BorderSide(color: p.cardBorder)),
           ),
           child: SafeArea(

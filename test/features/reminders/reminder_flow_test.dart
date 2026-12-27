@@ -8,9 +8,13 @@ import 'package:subs_list/features/subscriptions/domain/subscription.dart';
 import 'package:subs_list/features/subscriptions/presentation/subscriptions_providers.dart';
 
 import '../../support/fake_notification_gateway.dart';
+import '../../support/bundled_fonts.dart';
 import '../../support/test_app.dart';
 
 void main() {
+  // Real font metrics keep layout assertions meaningful.
+  setUpAll(loadBundledFonts);
+
   testWidgets(
     'persists reminder controls from Settings defaults and resyncs edits',
     (tester) async {

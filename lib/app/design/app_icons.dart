@@ -33,8 +33,10 @@ abstract final class AppIcons {
   static const notificationsActive = IconData(0xe7f7, fontFamily: _family);
   static const notificationsOff = IconData(0xe7f6, fontFamily: _family);
   static const info = IconData(0xe88e, fontFamily: _family);
-  static const error = IconData(0xe000, fontFamily: _family);
-  static const errorOutline = IconData(0xe8b6, fontFamily: _family);
+  // Material Symbols folds error_outline into `error` (0xf8b6); the legacy
+  // 0xe000/0xe8b6 codepoints are not in the bundled font.
+  static const error = IconData(0xf8b6, fontFamily: _family);
+  static const errorOutline = IconData(0xf8b6, fontFamily: _family);
   static const refresh = IconData(0xe5d5, fontFamily: _family);
   static const policy = IconData(0xea17, fontFamily: _family);
   static const privacyTip = IconData(0xf0dc, fontFamily: _family);
@@ -43,7 +45,6 @@ abstract final class AppIcons {
   static const calendarToday = IconData(0xe935, fontFamily: _family);
   static const searchOff = IconData(0xea76, fontFamily: _family);
   static const dashboard = IconData(0xe871, fontFamily: _family);
-  static const notificationsArrow = IconData(0xeba2, fontFamily: _family);
   static const eventRepeat = IconData(0xeb7b, fontFamily: _family);
   static const schedule = IconData(0xefd6, fontFamily: _family);
   static const sync = IconData(0xe627, fontFamily: _family);

@@ -2,9 +2,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:subs_list/features/settings/domain/app_settings.dart';
 
+import '../../support/bundled_fonts.dart';
 import '../../support/test_app.dart';
 
 void main() {
+  // Real font metrics keep layout assertions meaningful.
+  setUpAll(loadBundledFonts);
+
   testWidgets(
     'creates a Subscription from the empty list, shows it in the list and detail',
     (tester) async {

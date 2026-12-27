@@ -37,6 +37,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/branding/
+    - assets/fonts/licenses/
   fonts:
     - family: Jost
       fonts:

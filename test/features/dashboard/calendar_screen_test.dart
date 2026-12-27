@@ -7,9 +7,13 @@ import 'package:subs_list/features/subscriptions/domain/billing_cycle.dart';
 import 'package:subs_list/features/subscriptions/domain/subscription.dart';
 import 'package:subs_list/features/subscriptions/presentation/subscriptions_providers.dart';
 
+import '../../support/bundled_fonts.dart';
 import '../../support/test_app.dart';
 
 void main() {
+  // Real font metrics keep layout assertions meaningful.
+  setUpAll(loadBundledFonts);
+
   testWidgets('shows month summary, grid, and selected day interactions', (
     tester,
   ) async {

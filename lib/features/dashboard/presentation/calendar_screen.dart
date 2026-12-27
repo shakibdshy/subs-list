@@ -264,13 +264,30 @@ class _CalendarContent extends StatelessWidget {
                 monthCard,
                 SizedBox(height: gap),
                 if (wide)
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(flex: 675, child: gridCard),
-                      SizedBox(width: gap),
-                      Expanded(flex: 325, child: dayPanel),
-                    ],
+                  // The side-by-side split needs ~720px of content; in the
+                  // 768–1100px window band the panel stacks under the grid
+                  // instead of starving.
+                  LayoutBuilder(
+                    builder: (context, constraints) {
+                      final sideBySide = constraints.maxWidth >= 720;
+                      return sideBySide
+                          ? Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Expanded(flex: 675, child: gridCard),
+                                SizedBox(width: gap),
+                                Expanded(flex: 325, child: dayPanel),
+                              ],
+                            )
+                          : Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                gridCard,
+                                SizedBox(height: gap),
+                                dayPanel,
+                              ],
+                            );
+                    },
                   )
                 else ...[
                   gridCard,
@@ -405,14 +422,14 @@ class _MonthSummaryCard extends StatelessWidget {
       radius: 24,
       padding: const EdgeInsets.all(16),
       child: wide
-          ? Row(
-              children: [
-                Expanded(child: monthNav),
-                const SizedBox(width: 16),
-                modeToggle,
-                const SizedBox(width: 16),
-                amountText,
-              ],
+          // Wrap keeps the desktop summary on one line where it fits and
+          // lets it flow instead of overflowing in the 768–1100px band.
+          ? Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 16,
+              runSpacing: 12,
+              children: [monthNav, modeToggle, amountText],
             )
           : Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -628,7 +645,9 @@ class _CalendarGridCard extends StatelessWidget {
         : const ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
     final leading = DateTime(month.year, month.month, 1).weekday % 7;
     final totalCells = ((leading + daysInMonth + 6) ~/ 7) * 7;
-    final gridGap = wide ? 8.0 : 4.0;
+    // The mockup's 4px gaps leave 390px cells under the 48dp tap target,
+    // so the phone grid tightens to 2px gaps inside a near-full-bleed card.
+    final gridGap = wide ? 8.0 : 2.0;
     final cellRadius = wide ? 12.0 : 6.0;
 
     List<Widget> withGaps(List<Widget> cells) {
@@ -645,7 +664,9 @@ class _CalendarGridCard extends StatelessWidget {
       container: true,
       child: GlassCard(
         radius: 24,
-        padding: EdgeInsets.all(wide ? 16 : 12),
+        padding: wide
+            ? const EdgeInsets.all(16)
+            : const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -1055,11 +1076,16 @@ class _SelectedDayPanel extends StatelessWidget {
                               ),
                             ),
                             const SizedBox(width: 8),
-                            Text(
-                              _money(renewals[index].priceMinor),
-                              style: theme.textTheme.titleMedium
-                                  ?.copyWith(color: p.onSurface)
-                                  .tabular,
+                            Flexible(
+                              child: Text(
+                                _money(renewals[index].priceMinor),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                textAlign: TextAlign.end,
+                                style: theme.textTheme.titleMedium
+                                    ?.copyWith(color: p.onSurface)
+                                    .tabular,
+                              ),
                             ),
                           ],
                         ),
@@ -1088,17 +1114,22 @@ class _SelectedDayPanel extends StatelessWidget {
                         ),
                       ),
                     ),
-                    Text(
-                      _money(dayTotal),
-                      key: const Key('calendar-day-total'),
-                      style: theme.textTheme.headlineMedium
-                          ?.copyWith(
-                            color: p.primary,
-                            fontFamily: 'Jost',
-                            fontWeight: FontWeight.w600,
-                            fontSize: 22,
-                          )
-                          .tabular,
+                    Flexible(
+                      child: Text(
+                        _money(dayTotal),
+                        key: const Key('calendar-day-total'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.end,
+                        style: theme.textTheme.headlineMedium
+                            ?.copyWith(
+                              color: p.primary,
+                              fontFamily: 'Jost',
+                              fontWeight: FontWeight.w600,
+                              fontSize: 22,
+                            )
+                            .tabular,
+                      ),
                     ),
                   ],
                 ),
