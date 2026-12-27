@@ -18,7 +18,7 @@ void main() {
 
     expect(find.byKey(const Key('home-screen')), findsOneWidget);
     expect(find.byType(NavigationBar), findsOneWidget);
-    expect(find.byType(NavigationRail), findsNothing);
+    expect(find.byKey(const Key('sidebar-nav-home')), findsNothing);
     expect(
       find.descendant(
         of: find.byType(NavigationBar),
@@ -48,21 +48,19 @@ void main() {
     expect(find.byKey(const Key('settings-screen')), findsOneWidget);
   });
 
-  testWidgets('uses a NavigationRail on a wide screen and navigates', (
+  testWidgets('shows the desktop sidebar on a wide screen and navigates', (
     tester,
   ) async {
     setTestViewport(tester, const Size(1024, 768));
     await _pumpOnboardedApp(tester);
 
-    expect(find.byType(NavigationRail), findsOneWidget);
+    expect(find.byKey(const Key('sidebar-nav-home')), findsOneWidget);
+    expect(find.byKey(const Key('sidebar-nav-calendar')), findsOneWidget);
+    expect(find.byKey(const Key('sidebar-nav-subscriptions')), findsOneWidget);
+    expect(find.byKey(const Key('sidebar-nav-settings')), findsOneWidget);
     expect(find.byType(NavigationBar), findsNothing);
 
-    await tester.tap(
-      find.descendant(
-        of: find.byType(NavigationRail),
-        matching: find.text('Subscriptions'),
-      ),
-    );
+    await tester.tap(find.byKey(const Key('sidebar-nav-subscriptions')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('subscriptions-screen')), findsOneWidget);
   });

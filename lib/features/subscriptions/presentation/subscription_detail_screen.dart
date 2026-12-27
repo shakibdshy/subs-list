@@ -243,23 +243,28 @@ class _DetailHeader extends StatelessWidget {
                                   widthFactor: 1,
                                   heightFactor: 1,
                                   child: Container(
+                                    // Height 48 so the pill reads as the
+                                    // same component as the Light toggle
+                                    // beside it.
+                                    height: 48,
                                     padding: const EdgeInsets.symmetric(
                                       horizontal: 14,
-                                      vertical: 6,
                                     ),
                                     decoration: BoxDecoration(
                                       color: p.primary,
                                       borderRadius: BorderRadius.circular(999),
                                     ),
-                                    child: Text(
-                                      'Edit',
-                                      style: TextStyle(
-                                        fontFamily: 'Instrument Sans',
-                                        fontSize: 12,
-                                        height: 16 / 12,
-                                        fontWeight: FontWeight.w600,
-                                        letterSpacing: 0.2,
-                                        color: p.onPrimary,
+                                    child: Center(
+                                      child: Text(
+                                        'Edit',
+                                        style: TextStyle(
+                                          fontFamily: 'Instrument Sans',
+                                          fontSize: 12,
+                                          height: 16 / 12,
+                                          fontWeight: FontWeight.w600,
+                                          letterSpacing: 0.2,
+                                          color: p.onPrimary,
+                                        ),
                                       ),
                                     ),
                                   ),

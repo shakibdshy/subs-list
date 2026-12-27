@@ -334,10 +334,12 @@ const _statusDescription =
 
 Future<void> _openTab(WidgetTester tester, String label) async {
   final navigationBar = find.byType(NavigationBar);
-  final navigationRail = find.byType(NavigationRail);
   final target = navigationBar.evaluate().isNotEmpty
-      ? find.descendant(of: navigationBar, matching: find.text(label))
-      : find.descendant(of: navigationRail, matching: find.text(label));
+      ? find.descendant(
+          of: navigationBar,
+          matching: find.text(label),
+        )
+      : find.byKey(Key('sidebar-nav-${label.toLowerCase()}'));
   await tester.tap(target);
   await tester.pumpAndSettle();
 }

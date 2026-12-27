@@ -418,6 +418,9 @@ Widget _filterSelect<T>(
         key: key,
         value: value,
         isExpanded: true,
+        // Hug the 16px line so the label and caret center together in the
+        // 48dp select instead of the caret drifting below the text.
+        isDense: true,
         dropdownColor: p.surfaceContainerLowest,
         style: TextStyle(
           fontFamily: 'Instrument Sans',
@@ -450,6 +453,7 @@ class _FilterSelect extends StatelessWidget {
       child: Container(
         constraints: const BoxConstraints(minHeight: 48),
         padding: const EdgeInsets.symmetric(horizontal: 14),
+        alignment: Alignment.centerLeft,
         decoration: BoxDecoration(
           color: context.insetFill(light: 0.75, dark: 0.60),
           borderRadius: BorderRadius.circular(12),

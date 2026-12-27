@@ -154,41 +154,31 @@ class _DesktopSidebar extends ConsumerWidget {
                     ),
                   ),
                   const SizedBox(height: 24),
+                  // Mockup: stadium nav pills with a hover tint. A plain
+                  // NavigationRail was used here first, but its destination
+                  // ink paints a rectangle over the rounded pills.
                   Expanded(
                     child: Align(
                       alignment: Alignment.topCenter,
-                      child: NavigationRail(
-                        selectedIndex: navigationShell.currentIndex,
-                        onDestinationSelected: (index) {
-                          navigationShell.goBranch(
-                            index,
-                            initialLocation:
-                                index == navigationShell.currentIndex,
-                          );
-                        },
-                        extended: true,
-                        minWidth: 200,
-                        minExtendedWidth: 200,
-                        useIndicator: false,
-                        groupAlignment: -1,
-                        backgroundColor: Colors.transparent,
-                        destinations: [
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
                           for (
                             var index = 0;
                             index < appDestinations.length;
                             index++
                           )
-                            NavigationRailDestination(
-                              icon: _DesktopNavItem(
-                                destination: appDestinations[index],
-                                selected: false,
-                              ),
-                              selectedIcon: _DesktopNavItem(
-                                destination: appDestinations[index],
-                                selected: true,
-                              ),
-                              label: const SizedBox.shrink(),
-                              padding: EdgeInsets.zero,
+                            _DesktopNavItem(
+                              destination: appDestinations[index],
+                              selected:
+                                  index == navigationShell.currentIndex,
+                              onTap: () {
+                                navigationShell.goBranch(
+                                  index,
+                                  initialLocation:
+                                      index == navigationShell.currentIndex,
+                                );
+                              },
                             ),
                         ],
                       ),
@@ -247,10 +237,15 @@ class _DesktopSidebar extends ConsumerWidget {
 }
 
 class _DesktopNavItem extends StatelessWidget {
-  const _DesktopNavItem({required this.destination, required this.selected});
+  const _DesktopNavItem({
+    required this.destination,
+    required this.selected,
+    required this.onTap,
+  });
 
   final AppDestination destination;
   final bool selected;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -262,32 +257,42 @@ class _DesktopNavItem extends StatelessWidget {
       button: true,
       selected: selected,
       child: ExcludeSemantics(
-        child: Container(
-          height: 40,
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          decoration: BoxDecoration(
-            color: selected
-                ? p.secondaryContainer.withValues(alpha: 0.85)
-                : Colors.transparent,
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            key: Key('sidebar-nav-${destination.label.toLowerCase()}'),
             borderRadius: BorderRadius.circular(999),
-          ),
-          child: Row(
-            children: [
-              Icon(
-                selected ? destination.selectedIcon : destination.icon,
-                size: 20,
-                color: color,
+            onTap: onTap,
+            // Mockup: `hover:bg-surface-container/60` behind the stadium.
+            hoverColor: p.surfaceContainer.withValues(alpha: 0.60),
+            child: Container(
+              height: 48,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              decoration: BoxDecoration(
+                color: selected
+                    ? p.secondaryContainer.withValues(alpha: 0.85)
+                    : Colors.transparent,
+                borderRadius: BorderRadius.circular(999),
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  destination.label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.labelLarge?.copyWith(color: color),
-                ),
+              child: Row(
+                children: [
+                  Icon(
+                    selected ? destination.selectedIcon : destination.icon,
+                    size: 20,
+                    color: color,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      destination.label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.labelLarge?.copyWith(color: color),
+                    ),
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
         ),
       ),

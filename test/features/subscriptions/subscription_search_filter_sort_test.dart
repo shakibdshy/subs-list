@@ -533,16 +533,13 @@ Future<Subscription> _seed(
 
 Future<void> _openSubscriptions(WidgetTester tester) async {
   final navigationBar = find.byType(NavigationBar);
-  final navigationRail = find.byType(NavigationRail);
-  if (navigationBar.evaluate().isNotEmpty) {
-    await tester.tap(
-      find.descendant(of: navigationBar, matching: find.text('Subscriptions')),
-    );
-  } else {
-    await tester.tap(
-      find.descendant(of: navigationRail, matching: find.text('Subscriptions')),
-    );
-  }
+  final target = navigationBar.evaluate().isNotEmpty
+      ? find.descendant(
+          of: navigationBar,
+          matching: find.text('Subscriptions'),
+        )
+      : find.byKey(const Key('sidebar-nav-subscriptions'));
+  await tester.tap(target);
   await tester.pumpAndSettle();
 }
 

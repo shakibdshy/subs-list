@@ -553,55 +553,65 @@ class _LeadTimeDropdown extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.calm;
     return Container(
+      width: double.infinity,
       constraints: const BoxConstraints(minHeight: 48),
-      padding: const EdgeInsets.symmetric(horizontal: 10),
       decoration: BoxDecoration(
         color: p.glassLowFill,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: p.cardBorder),
       ),
-      alignment: Alignment.center,
-      child: DropdownButtonHideUnderline(
-        child: DropdownButton<int>(
-          key: const Key('settings-reminder-lead-time-dropdown'),
-          value: value,
-          icon: Icon(AppIcons.expandMore, size: 18, color: p.onSurfaceVariant),
-          style: TextStyle(
-            fontFamily: 'Instrument Sans',
-            fontSize: 14,
-            height: 20 / 14,
-            fontWeight: FontWeight.w600,
-            color: p.onSurface,
+      // alignedDropdown removes the menu's default side margins so the open
+      // list lines up with the field's full width.
+      child: ButtonTheme(
+        alignedDropdown: true,
+        child: DropdownButtonHideUnderline(
+          child: DropdownButton<int>(
+            key: const Key('settings-reminder-lead-time-dropdown'),
+            value: value,
+            isExpanded: true,
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            icon: Icon(
+              AppIcons.expandMore,
+              size: 18,
+              color: p.onSurfaceVariant,
+            ),
+            style: TextStyle(
+              fontFamily: 'Instrument Sans',
+              fontSize: 14,
+              height: 20 / 14,
+              fontWeight: FontWeight.w600,
+              color: p.onSurface,
+            ),
+            dropdownColor: p.surfaceContainerLowest,
+            borderRadius: BorderRadius.circular(12),
+            selectedItemBuilder: (context) => [
+              for (
+                var days = SettingsDefaults.minReminderDays;
+                days <= SettingsDefaults.maxReminderDays;
+                days++
+              )
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(days == 1 ? '1 day' : '$days days'),
+                ),
+            ],
+            items: [
+              for (
+                var days = SettingsDefaults.minReminderDays;
+                days <= SettingsDefaults.maxReminderDays;
+                days++
+              )
+                DropdownMenuItem<int>(
+                  key: Key('reminder-days-$days'),
+                  value: days,
+                  child: Text('$days'),
+                ),
+            ],
+            onChanged: (days) {
+              if (days == null) return;
+              onChanged(days);
+            },
           ),
-          dropdownColor: p.surfaceContainerLowest,
-          borderRadius: BorderRadius.circular(12),
-          selectedItemBuilder: (context) => [
-            for (
-              var days = SettingsDefaults.minReminderDays;
-              days <= SettingsDefaults.maxReminderDays;
-              days++
-            )
-              Align(
-                alignment: Alignment.centerLeft,
-                child: Text(days == 1 ? '1 day' : '$days days'),
-              ),
-          ],
-          items: [
-            for (
-              var days = SettingsDefaults.minReminderDays;
-              days <= SettingsDefaults.maxReminderDays;
-              days++
-            )
-              DropdownMenuItem<int>(
-                key: Key('reminder-days-$days'),
-                value: days,
-                child: Text('$days'),
-              ),
-          ],
-          onChanged: (days) {
-            if (days == null) return;
-            onChanged(days);
-          },
         ),
       ),
     );

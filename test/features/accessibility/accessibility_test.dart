@@ -142,7 +142,7 @@ void main() {
     await _seed(app, name: 'Netflix', category: 'Entertainment');
 
     await pumpTestApp(tester, app);
-    expect(find.byType(NavigationRail), findsOneWidget);
+    expect(find.byKey(const Key('sidebar-nav-home')), findsOneWidget);
     final context = tester.element(find.byKey(const Key('home-screen')));
     expect(Theme.of(context).brightness, Brightness.dark);
     expect(tester.takeException(), isNull);
@@ -330,10 +330,12 @@ Future<Subscription> _seed(
 
 Future<void> _openTab(WidgetTester tester, String label) async {
   final navigationBar = find.byType(NavigationBar);
-  final navigationRail = find.byType(NavigationRail);
   final target = navigationBar.evaluate().isNotEmpty
-      ? find.descendant(of: navigationBar, matching: find.text(label))
-      : find.descendant(of: navigationRail, matching: find.text(label));
+      ? find.descendant(
+          of: navigationBar,
+          matching: find.text(label),
+        )
+      : find.byKey(Key('sidebar-nav-${label.toLowerCase()}'));
   await tester.tap(target);
   await tester.pumpAndSettle();
 }

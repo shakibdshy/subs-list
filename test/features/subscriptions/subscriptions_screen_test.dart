@@ -204,13 +204,12 @@ TextStyle _styleIn(WidgetTester tester, Finder row, String text) {
 
 Future<void> _openSubscriptions(WidgetTester tester) async {
   final navigationBar = find.byType(NavigationBar);
-  final navigationRail = find.byType(NavigationRail);
   final target = navigationBar.evaluate().isNotEmpty
-      ? find.descendant(of: navigationBar, matching: find.text('Subscriptions'))
-      : find.descendant(
-          of: navigationRail,
+      ? find.descendant(
+          of: navigationBar,
           matching: find.text('Subscriptions'),
-        );
+        )
+      : find.byKey(const Key('sidebar-nav-subscriptions'));
   await tester.tap(target);
   await tester.pumpAndSettle();
 }
