@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:subs_list/app/design/tokens.dart';
 import 'package:subs_list/features/settings/domain/app_settings.dart';
 import 'package:subs_list/features/subscriptions/domain/billing_cycle.dart';
 import 'package:subs_list/features/subscriptions/domain/subscription.dart';
@@ -86,36 +87,26 @@ void main() {
     expect(find.byKey(Key('subscription-row-${paused.id}')), findsOneWidget);
     expect(find.byKey(Key('subscription-row-${canceled.id}')), findsOneWidget);
 
-    await _selectDropdown(
-      tester,
-      const Key('subscriptions-status-filter'),
-      'Active',
-    );
+    // Mockup: counted status chips replace the Status dropdown.
+    expect(find.text('All (3)'), findsOneWidget);
+    expect(find.text('Active (1)'), findsOneWidget);
+    expect(find.text('Paused (1)'), findsOneWidget);
+    expect(find.text('Canceled (1)'), findsOneWidget);
+
+    await _tapStatusChip(tester, 'active');
     expect(find.byKey(Key('subscription-row-${active.id}')), findsOneWidget);
     expect(find.byKey(Key('subscription-row-${paused.id}')), findsNothing);
     expect(find.byKey(Key('subscription-row-${canceled.id}')), findsNothing);
 
-    await _selectDropdown(
-      tester,
-      const Key('subscriptions-status-filter'),
-      'Paused',
-    );
+    await _tapStatusChip(tester, 'paused');
     expect(find.byKey(Key('subscription-row-${paused.id}')), findsOneWidget);
     expect(find.byKey(Key('subscription-row-${active.id}')), findsNothing);
 
-    await _selectDropdown(
-      tester,
-      const Key('subscriptions-status-filter'),
-      'Canceled',
-    );
+    await _tapStatusChip(tester, 'canceled');
     expect(find.byKey(Key('subscription-row-${canceled.id}')), findsOneWidget);
     expect(find.byKey(Key('subscription-row-${paused.id}')), findsNothing);
 
-    await _selectDropdown(
-      tester,
-      const Key('subscriptions-status-filter'),
-      'All',
-    );
+    await _tapStatusChip(tester, 'all');
     expect(find.byKey(Key('subscription-row-${active.id}')), findsOneWidget);
     expect(find.byKey(Key('subscription-row-${paused.id}')), findsOneWidget);
   });
@@ -132,17 +123,9 @@ void main() {
         ),
         now: () => clock,
       );
-      final older = await _seed(
-        app,
-        name: 'Older',
-        category: 'entertainment',
-      );
+      final older = await _seed(app, name: 'Older', category: 'entertainment');
       clock = clock.add(const Duration(minutes: 1));
-      final newer = await _seed(
-        app,
-        name: 'Newer',
-        category: 'Entertainment',
-      );
+      final newer = await _seed(app, name: 'Newer', category: 'Entertainment');
       final utilities = await _seed(
         app,
         name: 'Utilities One',
@@ -205,26 +188,24 @@ void main() {
     await _openSubscriptions(tester);
 
     String order() {
-      final entries = [
-        (name: 'Beta', id: beta.id),
-        (name: 'Alpha', id: alpha.id),
-        (name: 'Gamma', id: gamma.id),
-      ].map((item) {
-        final top = tester
-            .getTopLeft(find.byKey(Key('subscription-row-${item.id}')))
-            .dy;
-        return (name: item.name, top: top);
-      }).toList()..sort((left, right) => left.top.compareTo(right.top));
+      final entries =
+          [
+              (name: 'Beta', id: beta.id),
+              (name: 'Alpha', id: alpha.id),
+              (name: 'Gamma', id: gamma.id),
+            ].map((item) {
+              final top = tester
+                  .getTopLeft(find.byKey(Key('subscription-row-${item.id}')))
+                  .dy;
+              return (name: item.name, top: top);
+            }).toList()
+            ..sort((left, right) => left.top.compareTo(right.top));
       return entries.map((entry) => entry.name).join(',');
     }
 
     expect(order(), 'Beta,Alpha,Gamma');
 
-    await _selectDropdown(
-      tester,
-      const Key('subscriptions-sort'),
-      'Name',
-    );
+    await _selectDropdown(tester, const Key('subscriptions-sort'), 'Name');
     expect(order(), 'Alpha,Beta,Gamma');
 
     await _selectDropdown(
@@ -266,15 +247,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byKey(const Key('subscriptions-no-results')), findsOneWidget);
-    expect(
-      find.byKey(const Key('subscriptions-empty-state')),
-      findsNothing,
-    );
+    expect(find.byKey(const Key('subscriptions-empty-state')), findsNothing);
     expect(find.byKey(Key('subscription-row-${netflix.id}')), findsNothing);
 
-    await tester.tap(
-      find.byKey(const Key('subscriptions-clear-filters')),
-    );
+    await tester.tap(find.byKey(const Key('subscriptions-clear-filters')));
     await tester.pumpAndSettle();
 
     expect(find.byKey(const Key('subscriptions-no-results')), findsNothing);
@@ -319,16 +295,18 @@ void main() {
       await _openSubscriptions(tester);
 
       String order() {
-        final entries = [
-          (name: 'Yearly Big', id: yearly.id),
-          (name: 'Weekly Small', id: weekly.id),
-          (name: 'Monthly Middle', id: monthly.id),
-        ].map((item) {
-          final top = tester
-              .getTopLeft(find.byKey(Key('subscription-row-${item.id}')))
-              .dy;
-          return (name: item.name, top: top);
-        }).toList()..sort((left, right) => left.top.compareTo(right.top));
+        final entries =
+            [
+                (name: 'Yearly Big', id: yearly.id),
+                (name: 'Weekly Small', id: weekly.id),
+                (name: 'Monthly Middle', id: monthly.id),
+              ].map((item) {
+                final top = tester
+                    .getTopLeft(find.byKey(Key('subscription-row-${item.id}')))
+                    .dy;
+                return (name: item.name, top: top);
+              }).toList()
+              ..sort((left, right) => left.top.compareTo(right.top));
         return entries.map((entry) => entry.name).join(',');
       }
 
@@ -367,26 +345,16 @@ void main() {
     await pumpTestApp(tester, app);
     await _openSubscriptions(tester);
 
-    final statusDropdown = find.byKey(
-      const Key('subscriptions-status-filter'),
-    );
     final categoryDropdown = find.byKey(
       const Key('subscriptions-category-filter'),
     );
-    expect(
-      tester.widget<DropdownButton<SubscriptionStatus?>>(statusDropdown).value,
-      isNull,
-    );
+    expect(_statusChipSelected(tester, 'all'), isTrue);
     expect(
       tester.widget<DropdownButton<String?>>(categoryDropdown).value,
       isNull,
     );
 
-    await _selectDropdown(
-      tester,
-      const Key('subscriptions-status-filter'),
-      'Active',
-    );
+    await _tapStatusChip(tester, 'active');
     await _selectDropdown(
       tester,
       const Key('subscriptions-category-filter'),
@@ -395,11 +363,7 @@ void main() {
     expect(find.byKey(Key('subscription-row-${active.id}')), findsOneWidget);
     expect(find.byKey(Key('subscription-row-${paused.id}')), findsNothing);
 
-    await _selectDropdown(
-      tester,
-      const Key('subscriptions-status-filter'),
-      'Canceled',
-    );
+    await _tapStatusChip(tester, 'canceled');
     expect(find.byKey(const Key('subscriptions-no-results')), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('subscriptions-clear-filters')));
@@ -408,10 +372,7 @@ void main() {
     expect(find.byKey(const Key('subscriptions-no-results')), findsNothing);
     expect(find.byKey(Key('subscription-row-${active.id}')), findsOneWidget);
     expect(find.byKey(Key('subscription-row-${paused.id}')), findsOneWidget);
-    expect(
-      tester.widget<DropdownButton<SubscriptionStatus?>>(statusDropdown).value,
-      isNull,
-    );
+    expect(_statusChipSelected(tester, 'all'), isTrue);
     expect(
       tester.widget<DropdownButton<String?>>(categoryDropdown).value,
       isNull,
@@ -467,11 +428,7 @@ void main() {
       isNull,
     );
 
-    final token = await _seed(
-      app,
-      name: 'Token',
-      category: 'Entertainment',
-    );
+    final token = await _seed(app, name: 'Token', category: 'Entertainment');
     await tester.pumpAndSettle();
 
     expect(
@@ -510,16 +467,8 @@ void main() {
     expect(find.byKey(Key('subscription-row-${netflix.id}')), findsOneWidget);
     expect(find.byKey(Key('subscription-row-${gym.id}')), findsNothing);
 
-    await _selectDropdown(
-      tester,
-      const Key('subscriptions-status-filter'),
-      'Active',
-    );
-    await _selectDropdown(
-      tester,
-      const Key('subscriptions-sort'),
-      'Name',
-    );
+    await _tapStatusChip(tester, 'active');
+    await _selectDropdown(tester, const Key('subscriptions-sort'), 'Name');
     expect(tester.takeException(), isNull);
     expect(find.byKey(Key('subscription-row-${netflix.id}')), findsOneWidget);
   });
@@ -583,29 +532,38 @@ Future<void> _openSubscriptions(WidgetTester tester) async {
   final navigationRail = find.byType(NavigationRail);
   if (navigationBar.evaluate().isNotEmpty) {
     await tester.tap(
-      find.descendant(
-        of: navigationBar,
-        matching: find.text('Subscriptions'),
-      ),
+      find.descendant(of: navigationBar, matching: find.text('Subscriptions')),
     );
   } else {
     await tester.tap(
-      find.descendant(
-        of: navigationRail,
-        matching: find.text('Subscriptions'),
-      ),
+      find.descendant(of: navigationRail, matching: find.text('Subscriptions')),
     );
   }
   await tester.pumpAndSettle();
 }
 
-Future<void> _selectDropdown(
-  WidgetTester tester,
-  Key key,
-  String label,
-) async {
+Future<void> _selectDropdown(WidgetTester tester, Key key, String label) async {
   await tester.tap(find.byKey(key));
   await tester.pumpAndSettle();
   await tester.tap(find.text(label).last);
   await tester.pumpAndSettle();
+}
+
+Future<void> _tapStatusChip(WidgetTester tester, String status) async {
+  await tester.tap(find.byKey(Key('subscriptions-status-filter-$status')));
+  await tester.pumpAndSettle();
+}
+
+/// A selected status chip wears the mockup's secondary-container tint.
+bool _statusChipSelected(WidgetTester tester, String status) {
+  final pill = tester.widget<Container>(
+    find
+        .descendant(
+          of: find.byKey(Key('subscriptions-status-filter-$status')),
+          matching: find.byType(Container),
+        )
+        .first,
+  );
+  return (pill.decoration! as BoxDecoration).color ==
+      CalmPalette.light.secondaryContainer.withValues(alpha: 0.85);
 }

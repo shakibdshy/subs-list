@@ -51,10 +51,7 @@ class BillingCycle {
 
   static const weekly = BillingCycle(count: 1, unit: BillingCycleUnit.week);
   static const monthly = BillingCycle(count: 1, unit: BillingCycleUnit.month);
-  static const quarterly = BillingCycle(
-    count: 3,
-    unit: BillingCycleUnit.month,
-  );
+  static const quarterly = BillingCycle(count: 3, unit: BillingCycleUnit.month);
   static const everySixMonths = BillingCycle(
     count: 6,
     unit: BillingCycleUnit.month,
@@ -80,4 +77,24 @@ class BillingCycle {
     if (count == 1) return 'Every $unitLabel';
     return 'Every $count ${unitLabel}s';
   }
+
+  /// Abbreviated cycle for a price suffix: "mo", "yr", "6 mo".
+  String get shortLabel {
+    final unitLabel = switch (unit) {
+      BillingCycleUnit.day => 'day',
+      BillingCycleUnit.week => 'wk',
+      BillingCycleUnit.month => 'mo',
+      BillingCycleUnit.year => 'yr',
+    };
+    return count == 1 ? unitLabel : '$count $unitLabel';
+  }
+
+  /// Cycles are a value: rows read from the database never share identity
+  /// with the presets, so compare the schedule itself.
+  @override
+  bool operator ==(Object other) =>
+      other is BillingCycle && other.count == count && other.unit == unit;
+
+  @override
+  int get hashCode => Object.hash(count, unit);
 }

@@ -1,8 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:subs_list/app/design/tokens.dart';
+import 'package:subs_list/core/widgets/calm_ui.dart';
 import 'package:subs_list/features/settings/domain/app_settings.dart';
 import 'package:subs_list/features/subscriptions/domain/billing_cycle.dart';
 import 'package:subs_list/features/subscriptions/domain/subscription.dart';
+import 'package:subs_list/features/subscriptions/domain/subscription_status.dart';
 import 'package:subs_list/features/subscriptions/presentation/subscriptions_providers.dart';
 
 import '../../support/test_app.dart';
@@ -98,27 +101,21 @@ void main() {
     await tester.tap(find.text('Gym'));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('subscription-detail-screen')), findsOneWidget);
-    expect(find.text('Active'), findsOneWidget);
+    _expectDetailStatus(tester, 'Active');
 
     await _scrollAndTap(tester, const Key('pause-subscription-button'));
-    expect(find.text('Paused'), findsOneWidget);
-    expect(
-      find.byKey(const Key('resume-subscription-button')),
-      findsOneWidget,
-    );
+    _expectDetailStatus(tester, 'Paused');
+    expect(find.byKey(const Key('resume-subscription-button')), findsOneWidget);
 
     await _scrollAndTap(tester, const Key('resume-subscription-button'));
-    expect(find.text('Active'), findsOneWidget);
+    _expectDetailStatus(tester, 'Active');
 
     await _scrollAndTap(tester, const Key('cancel-subscription-button'));
     expect(find.text('Mark Subscription canceled?'), findsOneWidget);
     await tester.tap(find.byKey(const Key('confirm-cancel-subscription')));
     await tester.pumpAndSettle();
-    expect(find.text('Canceled'), findsOneWidget);
-    expect(
-      find.byKey(const Key('cancel-subscription-button')),
-      findsNothing,
-    );
+    _expectDetailStatus(tester, 'Canceled');
+    expect(find.byKey(const Key('cancel-subscription-button')), findsNothing);
     expect(find.text('—'), findsWidgets);
 
     await tester.tap(find.byKey(const Key('edit-subscription-button')));
@@ -145,7 +142,7 @@ void main() {
     await tester.tap(find.byKey(const Key('edit-subscription-save')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('subscription-detail-screen')), findsOneWidget);
-    expect(find.text('Active'), findsOneWidget);
+    _expectDetailStatus(tester, 'Active');
   });
 
   testWidgets('requires confirmation before deleting a Subscription', (
@@ -284,6 +281,37 @@ void main() {
       findsOneWidget,
     );
   });
+}
+
+/// The detail's status pill and its selected segment both read [label].
+void _expectDetailStatus(WidgetTester tester, String label) {
+  expect(
+    tester
+        .widget<Text>(
+          find.descendant(
+            of: find.byKey(const Key('subscription-detail-status')),
+            matching: find.byType(Text),
+          ),
+        )
+        .data,
+    label,
+  );
+  // The segment labelled [label] must be the tinted, selected one.
+  final segment = find
+      .ancestor(
+        of: find.descendant(
+          of: find.byType(SegmentedToggle<SubscriptionStatus>),
+          matching: find.text(label),
+        ),
+        matching: find.byType(AnimatedContainer),
+      )
+      .first;
+  final decoration =
+      tester.widget<AnimatedContainer>(segment).decoration! as BoxDecoration;
+  expect(
+    decoration.color,
+    CalmPalette.light.secondaryContainer.withValues(alpha: 0.90),
+  );
 }
 
 Future<Subscription> _seedSubscription(

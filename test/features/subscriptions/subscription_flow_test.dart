@@ -19,7 +19,10 @@ void main() {
       await pumpTestApp(tester, app);
       await _openSubscriptions(tester);
 
-      expect(find.byKey(const Key('subscriptions-empty-state')), findsOneWidget);
+      expect(
+        find.byKey(const Key('subscriptions-empty-state')),
+        findsOneWidget,
+      );
       expect(find.byKey(const Key('add-subscription-button')), findsOneWidget);
 
       await tester.tap(find.byKey(const Key('add-subscription-button')));
@@ -53,22 +56,37 @@ void main() {
 
       expect(find.byKey(const Key('subscriptions-screen')), findsOneWidget);
       expect(find.byKey(const Key('subscriptions-empty-state')), findsNothing);
+      // Mockup: the phone row carries the name, "date · category", the
+      // price with its cycle, and the status; the chip "Active (1)" leaves
+      // this status label as the only exact "Active".
       expect(find.text('Netflix'), findsOneWidget);
-      expect(find.textContaining(r'$15.99'), findsWidgets);
-      expect(find.textContaining('Monthly'), findsWidgets);
-      expect(find.textContaining(r'Monthly Equivalent: $15.99'), findsOneWidget);
-      expect(find.textContaining('Active'), findsOneWidget);
+      expect(find.textContaining('· Streaming Services'), findsOneWidget);
+      expect(find.text(r'$15.99 / mo'), findsOneWidget);
+      expect(find.text('Active'), findsOneWidget);
 
       await tester.tap(find.text('Netflix'));
       await tester.pumpAndSettle();
 
-      expect(find.byKey(const Key('subscription-detail-screen')), findsOneWidget);
+      expect(
+        find.byKey(const Key('subscription-detail-screen')),
+        findsOneWidget,
+      );
       expect(find.byKey(const Key('subscription-detail-name')), findsOneWidget);
       expect(find.text('Netflix'), findsOneWidget);
       expect(find.textContaining('Streaming Services'), findsOneWidget);
       expect(find.textContaining('Family plan'), findsOneWidget);
       expect(find.textContaining('7 days'), findsOneWidget);
-      expect(find.textContaining('Active'), findsOneWidget);
+      expect(
+        tester
+            .widget<Text>(
+              find.descendant(
+                of: find.byKey(const Key('subscription-detail-status')),
+                matching: find.byType(Text),
+              ),
+            )
+            .data,
+        'Active',
+      );
       expect(find.textContaining('Monthly Equivalent'), findsOneWidget);
       expect(find.textContaining('Yearly Equivalent'), findsOneWidget);
       expect(find.text(r'$191.88'), findsOneWidget);
@@ -137,7 +155,9 @@ void main() {
       find.byKey(const Key('add-subscription-price')),
       '25',
     );
-    await tester.tap(find.byKey(const Key('category-suggestion-Entertainment')));
+    await tester.tap(
+      find.byKey(const Key('category-suggestion-Entertainment')),
+    );
     await tester.pumpAndSettle();
 
     await tester.tap(find.byKey(const Key('add-subscription-cycle')));
@@ -164,8 +184,45 @@ void main() {
 
     expect(find.byKey(const Key('subscriptions-screen')), findsOneWidget);
     expect(find.text('Gym'), findsOneWidget);
-    expect(find.textContaining('Every 2 weeks'), findsOneWidget);
+    // The row's price carries the custom cycle.
+    expect(find.text(r'$25.00 / 2 wk'), findsOneWidget);
+    expect(find.textContaining('· Entertainment'), findsOneWidget);
+
+    await tester.tap(find.text('Gym'));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('subscription-detail-screen')), findsOneWidget);
+    expect(find.textContaining('Every 2 weeks'), findsWidgets);
     expect(find.textContaining('Entertainment'), findsOneWidget);
+  });
+
+  testWidgets('popular service chips pre-fill the name and category only', (
+    tester,
+  ) async {
+    setTestViewport(tester, const Size(390, 844));
+    final app = await createTestApp(
+      settings: AppSettings.defaults(
+        // A preset carries no price: the plan's cost is the user's to enter,
+        // never a sample figure dressed up in the Base Currency.
+        baseCurrencyCode: 'JPY',
+        onboardingComplete: true,
+      ),
+    );
+
+    await pumpTestApp(tester, app);
+    await _openSubscriptions(tester);
+    await tester.tap(find.byKey(const Key('add-subscription-button')));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('popular-service-youtube')));
+    await tester.pumpAndSettle();
+
+    String text(String key) =>
+        tester.widget<TextFormField>(find.byKey(Key(key))).controller?.text ??
+        '';
+    expect(text('add-subscription-name'), 'YouTube Premium');
+    expect(text('add-subscription-category'), 'Entertainment');
+    expect(text('add-subscription-price'), isEmpty);
   });
 }
 

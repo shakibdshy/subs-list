@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:subs_list/app/design/tokens.dart';
 import 'package:subs_list/features/settings/domain/app_settings.dart';
 
 import 'support/test_app.dart';
@@ -60,6 +61,49 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('subscriptions-screen')), findsOneWidget);
+  });
+
+  testWidgets('desktop sidebar uses the mockup tinted rail and footer card', (
+    tester,
+  ) async {
+    setTestViewport(tester, const Size(1280, 900));
+    await _pumpOnboardedApp(tester);
+
+    // Mockup: `bg-surface-container-low/70` with a `border-r white/50`.
+    expect(find.byKey(const Key('desktop-sidebar')), findsOneWidget);
+    expect(find.byKey(const Key('sidebar-on-device-card')), findsOneWidget);
+    final rail =
+        tester
+                .widget<DecoratedBox>(find.byKey(const Key('desktop-sidebar')))
+                .decoration
+            as BoxDecoration;
+    expect(
+      rail.color,
+      CalmPalette.light.surfaceContainerLow.withValues(alpha: 0.70),
+    );
+    expect(
+      (rail.border! as Border).right.color,
+      Colors.white.withValues(alpha: 0.50),
+    );
+
+    // Mockup: `rounded-lg bg-surface-container-lowest/70 border white/60`.
+    final footer =
+        tester
+                .widget<Container>(
+                  find.byKey(const Key('sidebar-on-device-card')),
+                )
+                .decoration!
+            as BoxDecoration;
+    expect(
+      footer.color,
+      CalmPalette.light.surfaceContainerLowest.withValues(alpha: 0.70),
+    );
+    expect(footer.borderRadius, BorderRadius.circular(16));
+    expect(
+      (footer.border! as Border).top.color,
+      Colors.white.withValues(alpha: 0.60),
+    );
+    expect(find.text('On-device only'), findsOneWidget);
   });
 
   testWidgets('falls back to onboarding for non-public deep links', (
