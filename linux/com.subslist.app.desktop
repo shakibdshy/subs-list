@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=Subs List
+Comment=Local-first subscription tracker
+Exec=subs_list
+Icon=com.subslist.app
+Terminal=false
+Type=Application
+Categories=Office;Finance;
+StartupWMClass=com.subslist.app
