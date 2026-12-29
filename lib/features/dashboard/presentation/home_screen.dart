@@ -429,21 +429,33 @@ class _MonthlyHeroCard extends StatelessWidget {
             ],
           ),
           SizedBox(height: wide ? 16 : 8),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: Text(
-              amount,
-              maxLines: 1,
-              style: theme.textTheme.displayLarge
-                  ?.copyWith(
-                    color: _heroForeground,
-                    fontWeight: FontWeight.w600,
-                    fontSize: wide ? 44 : 32,
-                    height: 1.05,
-                  )
-                  .tabular,
-            ),
+          Builder(
+            builder: (context) {
+              // Use the mockup's display tokens (44/50 desktop, 32/38 phone).
+              // A forced strut keeps fallback currency glyphs (e.g. ৳) from
+              // stretching the line box past the intrinsic row height.
+              final amountStyle =
+                  (wide
+                          ? theme.textTheme.displayLarge
+                          : theme.textTheme.displayMedium)
+                      ?.copyWith(color: _heroForeground)
+                      .tabular;
+              return FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  amount,
+                  maxLines: 1,
+                  style: amountStyle,
+                  strutStyle: amountStyle == null
+                      ? null
+                      : StrutStyle.fromTextStyle(
+                          amountStyle,
+                          forceStrutHeight: true,
+                        ),
+                ),
+              );
+            },
           ),
           if (wide) ...[
             const SizedBox(height: 8),
@@ -752,57 +764,62 @@ class _NextRenewalSection extends StatelessWidget {
                 onTap: onView,
                 child: Padding(
                   padding: const EdgeInsets.all(16),
-                  child: Row(
-                    children: [
-                      CalmAvatar(
-                        name: subscription.name,
-                        category: subscription.category,
-                        size: 44,
-                        radius: 12,
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              subscription.name,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: theme.textTheme.titleMedium?.copyWith(
-                                color: p.onSurface,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              next == null
-                                  ? 'No Next Renewal Date'
-                                  : '${shortDate(dateOnly(next))} · '
-                                        '${_renewalIn(today, next)}',
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: p.onSurfaceVariant,
-                              ),
-                            ),
-                          ],
+                  child: LayoutBuilder(
+                    builder: (context, constraints) => Row(
+                      children: [
+                        CalmAvatar(
+                          name: subscription.name,
+                          category: subscription.category,
+                          size: 44,
+                          radius: 12,
                         ),
-                      ),
-                      const SizedBox(width: 8),
-                      // Mockup price: `font-title text-title-lg`. Flexible so
-                      // large prices scale down instead of overflowing.
-                      Flexible(
-                        child: Text(
-                          money(subscription.priceMinor),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          textAlign: TextAlign.end,
-                          style: theme.textTheme.titleLarge
-                              ?.copyWith(color: p.onSurface)
-                              .tabular,
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                subscription.name,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.titleMedium?.copyWith(
+                                  color: p.onSurface,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                next == null
+                                    ? 'No Next Renewal Date'
+                                    : '${shortDate(dateOnly(next))} · '
+                                          '${_renewalIn(today, next)}',
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: p.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
-                      ),
-                    ],
+                        const SizedBox(width: 8),
+                        // Mockup price: `font-title text-title-lg`. Capped
+                        // so large prices ellipsize at the row edge.
+                        ConstrainedBox(
+                          constraints: BoxConstraints(
+                            maxWidth: constraints.maxWidth * 0.45,
+                          ),
+                          child: Text(
+                            money(subscription.priceMinor),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.end,
+                            style: theme.textTheme.titleLarge
+                                ?.copyWith(color: p.onSurface)
+                                .tabular,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -824,57 +841,61 @@ class _NextRenewalSection extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Mockup: a 48px `rounded-lg` avatar on desktop.
-                  CalmAvatar(
-                    name: subscription.name,
-                    category: subscription.category,
-                    size: 48,
-                    radius: 16,
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          subscription.name,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          // Mockup: `font-title text-title-lg`.
-                          style: theme.textTheme.titleLarge?.copyWith(
-                            color: p.onSurface,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          cycleLine,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: p.onSurfaceVariant,
-                          ),
-                        ),
-                      ],
+              LayoutBuilder(
+                builder: (context, constraints) => Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // Mockup: a 48px `rounded-lg` avatar on desktop.
+                    CalmAvatar(
+                      name: subscription.name,
+                      category: subscription.category,
+                      size: 48,
+                      radius: 16,
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  // Flexible so a large price scales down before it can
-                  // overflow the row.
-                  Flexible(
-                    child: Text(
-                      money(subscription.priceMinor),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      textAlign: TextAlign.end,
-                      style: theme.textTheme.headlineMedium
-                          ?.copyWith(color: p.onSurface)
-                          .tabular,
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            subscription.name,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            // Mockup: `font-title text-title-lg`.
+                            style: theme.textTheme.titleLarge?.copyWith(
+                              color: p.onSurface,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            cycleLine,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: p.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                ],
+                    const SizedBox(width: 8),
+                    // Capped so a long price ellipsizes at the row edge.
+                    ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxWidth: constraints.maxWidth * 0.45,
+                      ),
+                      child: Text(
+                        money(subscription.priceMinor),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.end,
+                        style: theme.textTheme.headlineMedium
+                            ?.copyWith(color: p.onSurface)
+                            .tabular,
+                      ),
+                    ),
+                  ],
+                ),
               ),
               const SizedBox(height: 14),
               GlassInset(
@@ -1199,34 +1220,39 @@ class _CategoryBreakdown extends StatelessWidget {
           else
             for (var index = 0; index < entries.take(4).length; index++) ...[
               if (index > 0) const SizedBox(height: 12),
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      '${entries[index].key} (${entries[index].value.count})',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: p.onSurface,
+              LayoutBuilder(
+                builder: (context, constraints) => Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        '${entries[index].key} (${entries[index].value.count})',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: p.onSurface,
+                        ),
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  Flexible(
-                    child: Text(
-                      money(entries[index].value.monthlyMinor),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      textAlign: TextAlign.end,
-                      style: theme.textTheme.labelLarge
-                          ?.copyWith(
-                            color: p.onSurface,
-                            fontWeight: FontWeight.w600,
-                          )
-                          .tabular,
+                    const SizedBox(width: 8),
+                    ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxWidth: constraints.maxWidth * 0.45,
+                      ),
+                      child: Text(
+                        money(entries[index].value.monthlyMinor),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.end,
+                        style: theme.textTheme.labelLarge
+                            ?.copyWith(
+                              color: p.onSurface,
+                              fontWeight: FontWeight.w600,
+                            )
+                            .tabular,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
               const SizedBox(height: 6),
               ClipRRect(

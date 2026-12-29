@@ -311,6 +311,76 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    testWidgets('mode toggle insets the selected pill evenly on every side', (
+      tester,
+    ) async {
+      await pumpCalendar(tester, viewport: const Size(390, 844));
+
+      final track = find
+          .ancestor(
+            of: find.byKey(const Key('calendar-mode-total')),
+            matching: find.byType(Container),
+          )
+          .first;
+      final total = find
+          .descendant(
+            of: find.byKey(const Key('calendar-mode-total')),
+            matching: find.byType(AnimatedContainer),
+          )
+          .first;
+      final remaining = find
+          .descendant(
+            of: find.byKey(const Key('calendar-mode-remaining')),
+            matching: find.byType(AnimatedContainer),
+          )
+          .first;
+      final trackRect = tester.getRect(track);
+      final totalRect = tester.getRect(total);
+      final remainingRect = tester.getRect(remaining);
+      // AnimatedContainer includes its 4px margin; the tinted pill sits
+      // inside it, with the track's 1px border outside the option row.
+      final totalPill = totalRect.deflate(4);
+      final remainingPill = remainingRect.deflate(4);
+      expect(totalRect.height, 48);
+      expect(remainingRect.height, 48);
+      expect(totalPill.height, 40);
+      expect(
+        totalPill.left - trackRect.left,
+        moreOrLessEquals(totalPill.top - trackRect.top, epsilon: 0.01),
+      );
+      expect(
+        trackRect.bottom - totalPill.bottom,
+        moreOrLessEquals(totalPill.top - trackRect.top, epsilon: 0.01),
+      );
+      expect(
+        trackRect.right - remainingPill.right,
+        moreOrLessEquals(remainingPill.top - trackRect.top, epsilon: 0.01),
+      );
+      expect(
+        trackRect.bottom - remainingPill.bottom,
+        moreOrLessEquals(remainingPill.top - trackRect.top, epsilon: 0.01),
+      );
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('wide day row price ends at the row right padding', (
+      tester,
+    ) async {
+      final first = await pumpCalendar(tester, viewport: const Size(1280, 900));
+      final row = find.byKey(Key('calendar-day-item-${first.id}'));
+      final price = find.descendant(of: row, matching: find.text(r'$9.00'));
+      final rowRect = tester.getRect(row);
+      final priceRect = tester.getRect(price);
+      // The row Ink uses 12px horizontal padding inside a 1px border, so the
+      // trailing price must stop 13px inside the row rather than sharing the
+      // remaining width with the title column.
+      expect(
+        rowRect.right - priceRect.right,
+        moreOrLessEquals(13, epsilon: 0.5),
+      );
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('mobile dark renewal cells stay borderless', (tester) async {
       await pumpCalendar(
         tester,
@@ -445,10 +515,7 @@ Future<Subscription> _seed(
 Future<void> _openTab(WidgetTester tester, String label) async {
   final navigationBar = find.byType(NavigationBar);
   final target = navigationBar.evaluate().isNotEmpty
-      ? find.descendant(
-          of: navigationBar,
-          matching: find.text(label),
-        )
+      ? find.descendant(of: navigationBar, matching: find.text(label))
       : find.byKey(Key('sidebar-nav-${label.toLowerCase()}'));
   await tester.tap(target);
   await tester.pumpAndSettle();

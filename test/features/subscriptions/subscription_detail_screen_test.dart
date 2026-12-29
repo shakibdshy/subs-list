@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:subs_list/app/design/app_icons.dart';
 import 'package:subs_list/app/design/tokens.dart';
 import 'package:subs_list/core/widgets/calm_ui.dart';
 import 'package:subs_list/features/settings/domain/app_settings.dart';
@@ -120,6 +121,37 @@ void main() {
       moreOrLessEquals(heroContentRight(tester, 16), epsilon: 0.5),
     );
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('wide header controls share matching rounded corners', (
+    tester,
+  ) async {
+    await pumpDetail(tester, viewport: const Size(1280, 900));
+
+    final themeMaterial = tester.widget<Material>(
+      find
+          .ancestor(
+            of: find.byKey(const Key('header-theme-toggle')),
+            matching: find.byType(Material),
+          )
+          .first,
+    );
+    expect(
+      (themeMaterial.shape! as RoundedRectangleBorder).borderRadius,
+      BorderRadius.circular(12),
+    );
+    final edit = find.byKey(const Key('edit-subscription-button'));
+    final editContainer = tester.widget<Container>(
+      find.descendant(of: edit, matching: find.byType(Container)).first,
+    );
+    expect(
+      (editContainer.decoration! as BoxDecoration).borderRadius,
+      BorderRadius.circular(12),
+    );
+    expect(
+      find.descendant(of: edit, matching: find.byIcon(AppIcons.edit)),
+      findsOneWidget,
+    );
   });
 
   testWidgets('wide hero shows the pills beside the name', (tester) async {
@@ -335,10 +367,7 @@ const _statusDescription =
 Future<void> _openTab(WidgetTester tester, String label) async {
   final navigationBar = find.byType(NavigationBar);
   final target = navigationBar.evaluate().isNotEmpty
-      ? find.descendant(
-          of: navigationBar,
-          matching: find.text(label),
-        )
+      ? find.descendant(of: navigationBar, matching: find.text(label))
       : find.byKey(Key('sidebar-nav-${label.toLowerCase()}'));
   await tester.tap(target);
   await tester.pumpAndSettle();

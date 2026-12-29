@@ -81,6 +81,11 @@ abstract final class SubsListTheme {
       brightness: brightness,
       colorScheme: colorScheme,
       fontFamily: bodyFont,
+      // Desktop/web defaults otherwise compact controls by 8px, which makes
+      // Material buttons and fields shorter than the 48dp custom controls
+      // beside them (and shrinks their tap targets).
+      visualDensity: VisualDensity.standard,
+      materialTapTargetSize: MaterialTapTargetSize.padded,
       scaffoldBackgroundColor: p.surface,
       canvasColor: p.surface,
       extensions: [p],

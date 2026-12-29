@@ -492,7 +492,6 @@ class _ModeToggle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
         color: context.insetFill(light: 0.80, dark: 0.70),
         borderRadius: BorderRadius.circular(999),
@@ -575,21 +574,23 @@ class _ModeButton extends StatelessWidget {
           borderRadius: BorderRadius.circular(999),
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
-            child: Center(
-              widthFactor: 1,
-              heightFactor: 1,
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 100),
-                curve: Curves.easeOut,
-                // Mockup: label-md on desktop, label-sm on mobile.
-                padding: EdgeInsets.symmetric(
-                  horizontal: wide ? 16 : 12,
-                  vertical: wide ? 6 : 4,
-                ),
-                decoration: BoxDecoration(
-                  color: selected ? p.primary : Colors.transparent,
-                  borderRadius: BorderRadius.circular(999),
-                ),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 100),
+              curve: Curves.easeOut,
+              margin: const EdgeInsets.all(4),
+              height: 40,
+              // Mockup: label-md on desktop, label-sm on mobile.
+              padding: EdgeInsets.symmetric(
+                horizontal: wide ? 16 : 12,
+                vertical: wide ? 6 : 4,
+              ),
+              decoration: BoxDecoration(
+                color: selected ? p.primary : Colors.transparent,
+                borderRadius: BorderRadius.circular(999),
+              ),
+              child: Center(
+                widthFactor: 1,
+                heightFactor: 1,
                 child: Text(
                   label,
                   maxLines: 1,
@@ -1040,54 +1041,58 @@ class _SelectedDayPanel extends StatelessWidget {
                                 ),
                               )
                             : null,
-                        child: Row(
-                          children: [
-                            CalmAvatar(
-                              name: renewals[index].name,
-                              category: renewals[index].category,
-                              size: 40,
-                              radius: 12,
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    renewals[index].name,
-                                    maxLines: 2,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: theme.textTheme.titleMedium
-                                        ?.copyWith(color: p.onSurface),
-                                  ),
-                                  Text(
-                                    [
-                                      renewals[index].billingCycle.label,
-                                      if (renewals[index].category != null)
-                                        renewals[index].category!,
-                                    ].join(' · '),
-                                    maxLines: 2,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: theme.textTheme.bodySmall?.copyWith(
-                                      color: p.onSurfaceVariant,
+                        child: LayoutBuilder(
+                          builder: (context, constraints) => Row(
+                            children: [
+                              CalmAvatar(
+                                name: renewals[index].name,
+                                category: renewals[index].category,
+                                size: 40,
+                                radius: 12,
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      renewals[index].name,
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: theme.textTheme.titleMedium
+                                          ?.copyWith(color: p.onSurface),
                                     ),
-                                  ),
-                                ],
+                                    Text(
+                                      [
+                                        renewals[index].billingCycle.label,
+                                        if (renewals[index].category != null)
+                                          renewals[index].category!,
+                                      ].join(' · '),
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: theme.textTheme.bodySmall
+                                          ?.copyWith(color: p.onSurfaceVariant),
+                                    ),
+                                  ],
+                                ),
                               ),
-                            ),
-                            const SizedBox(width: 8),
-                            Flexible(
-                              child: Text(
-                                _money(renewals[index].priceMinor),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                textAlign: TextAlign.end,
-                                style: theme.textTheme.titleMedium
-                                    ?.copyWith(color: p.onSurface)
-                                    .tabular,
+                              const SizedBox(width: 8),
+                              ConstrainedBox(
+                                constraints: BoxConstraints(
+                                  maxWidth: constraints.maxWidth * 0.45,
+                                ),
+                                child: Text(
+                                  _money(renewals[index].priceMinor),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  textAlign: TextAlign.end,
+                                  style: theme.textTheme.titleMedium
+                                      ?.copyWith(color: p.onSurface)
+                                      .tabular,
+                                ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                       ),
                     ),
@@ -1104,34 +1109,40 @@ class _SelectedDayPanel extends StatelessWidget {
                     ),
                   ),
                 ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        'Day Total',
-                        style: theme.textTheme.labelLarge?.copyWith(
-                          color: p.onSurfaceVariant,
+                child: LayoutBuilder(
+                  builder: (context, constraints) => Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'Day Total',
+                          style: theme.textTheme.labelLarge?.copyWith(
+                            color: p.onSurfaceVariant,
+                          ),
                         ),
                       ),
-                    ),
-                    Flexible(
-                      child: Text(
-                        _money(dayTotal),
-                        key: const Key('calendar-day-total'),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        textAlign: TextAlign.end,
-                        style: theme.textTheme.headlineMedium
-                            ?.copyWith(
-                              color: p.primary,
-                              fontFamily: 'Jost',
-                              fontWeight: FontWeight.w600,
-                              fontSize: 22,
-                            )
-                            .tabular,
+                      const SizedBox(width: 8),
+                      ConstrainedBox(
+                        constraints: BoxConstraints(
+                          maxWidth: constraints.maxWidth * 0.5,
+                        ),
+                        child: Text(
+                          _money(dayTotal),
+                          key: const Key('calendar-day-total'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.end,
+                          style: theme.textTheme.headlineMedium
+                              ?.copyWith(
+                                color: p.primary,
+                                fontFamily: 'Jost',
+                                fontWeight: FontWeight.w600,
+                                fontSize: 22,
+                              )
+                              .tabular,
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ],

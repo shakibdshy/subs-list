@@ -771,25 +771,26 @@ class SegmentedToggle<T> extends StatelessWidget {
                         minHeight: 48,
                         minWidth: 48,
                       ),
-                      child: Center(
-                        widthFactor: 1,
-                        heightFactor: 1,
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 100),
-                          curve: Curves.easeOut,
-                          margin: const EdgeInsets.all(4),
-                          padding: EdgeInsets.symmetric(
-                            horizontal: compact ? 12 : 14,
-                            vertical: compact ? 5 : 8,
-                          ),
-                          decoration: BoxDecoration(
-                            color: option.value == selected
-                                ? p.secondaryContainer.withValues(
-                                    alpha: isDark ? 0.85 : 0.90,
-                                  )
-                                : Colors.transparent,
-                            borderRadius: BorderRadius.circular(12),
-                          ),
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 100),
+                        curve: Curves.easeOut,
+                        margin: const EdgeInsets.all(4),
+                        height: 40,
+                        padding: EdgeInsets.symmetric(
+                          horizontal: compact ? 12 : 14,
+                          vertical: compact ? 5 : 8,
+                        ),
+                        decoration: BoxDecoration(
+                          color: option.value == selected
+                              ? p.secondaryContainer.withValues(
+                                  alpha: isDark ? 0.85 : 0.90,
+                                )
+                              : Colors.transparent,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Center(
+                          widthFactor: 1,
+                          heightFactor: 1,
                           child: Text(
                             option.label,
                             maxLines: 1,
@@ -866,7 +867,10 @@ class ThemeToggleButton extends ConsumerWidget {
           height: 48,
           child: Material(
             color: p.glassLowFill,
-            shape: StadiumBorder(side: BorderSide(color: p.cardBorder)),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+              side: BorderSide(color: p.cardBorder),
+            ),
             clipBehavior: Clip.antiAlias,
             child: InkWell(
               key: const Key('header-theme-toggle'),
@@ -993,4 +997,3 @@ class AppPageHeader extends StatelessWidget {
     router?.push('/subscriptions/new');
   }
 }
-

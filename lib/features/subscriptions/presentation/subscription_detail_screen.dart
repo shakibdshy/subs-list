@@ -221,7 +221,7 @@ class _DetailHeader extends StatelessWidget {
                       else
                         const ThemeToggleButton(compact: true),
                       const SizedBox(width: 8),
-                      // Mockup: a `rounded-full` "Edit" pill in label-md.
+                      // Mockup: an "Edit" action matching the header controls.
                       // Semantics(button) wraps the Tooltip (like IconButton)
                       // so the tooltip merges into the button's semantics node.
                       Semantics(
@@ -232,7 +232,7 @@ class _DetailHeader extends StatelessWidget {
                             color: Colors.transparent,
                             child: InkWell(
                               key: const Key('edit-subscription-button'),
-                              borderRadius: BorderRadius.circular(999),
+                              borderRadius: BorderRadius.circular(12),
                               onTap: onEdit,
                               child: ConstrainedBox(
                                 constraints: const BoxConstraints(
@@ -243,29 +243,37 @@ class _DetailHeader extends StatelessWidget {
                                   widthFactor: 1,
                                   heightFactor: 1,
                                   child: Container(
-                                    // Height 48 so the pill reads as the
-                                    // same component as the Light toggle
-                                    // beside it.
                                     height: 48,
                                     padding: const EdgeInsets.symmetric(
-                                      horizontal: 14,
+                                      horizontal: 16,
                                     ),
                                     decoration: BoxDecoration(
                                       color: p.primary,
-                                      borderRadius: BorderRadius.circular(999),
+                                      borderRadius: BorderRadius.circular(12),
                                     ),
-                                    child: Center(
-                                      child: Text(
-                                        'Edit',
-                                        style: TextStyle(
-                                          fontFamily: 'Instrument Sans',
-                                          fontSize: 12,
-                                          height: 16 / 12,
-                                          fontWeight: FontWeight.w600,
-                                          letterSpacing: 0.2,
-                                          color: p.onPrimary,
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        if (wide) ...[
+                                          Icon(
+                                            AppIcons.edit,
+                                            size: 18,
+                                            color: p.onPrimary,
+                                          ),
+                                          const SizedBox(width: 6),
+                                        ],
+                                        Text(
+                                          'Edit',
+                                          style: TextStyle(
+                                            fontFamily: 'Instrument Sans',
+                                            fontSize: wide ? 14 : 12,
+                                            height: wide ? 20 / 14 : 16 / 12,
+                                            fontWeight: FontWeight.w600,
+                                            letterSpacing: 0.1,
+                                            color: p.onPrimary,
+                                          ),
                                         ),
-                                      ),
+                                      ],
                                     ),
                                   ),
                                 ),

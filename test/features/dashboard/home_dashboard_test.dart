@@ -282,6 +282,36 @@ void main() {
       expect(textIn(tester, card, 'Streamly').style?.fontFamily, isNot('Jost'));
     });
 
+    testWidgets('desktop header actions share the same rounded corners', (
+      tester,
+    ) async {
+      await pumpHome(tester, viewport: const Size(1280, 900));
+
+      final themeMaterial = tester.widget<Material>(
+        find
+            .ancestor(
+              of: find.byKey(const Key('header-theme-toggle')),
+              matching: find.byType(Material),
+            )
+            .first,
+      );
+      expect(
+        (themeMaterial.shape! as RoundedRectangleBorder).borderRadius,
+        BorderRadius.circular(12),
+      );
+      final addButton = tester.widget<FilledButton>(
+        find.descendant(
+          of: find.byKey(const Key('home-add-button')),
+          matching: find.byType(FilledButton),
+        ),
+      );
+      expect(
+        (addButton.style!.shape!.resolve({})! as RoundedRectangleBorder)
+            .borderRadius,
+        BorderRadius.circular(12),
+      );
+    });
+
     testWidgets('phone metrics follow the mockup', (tester) async {
       await pumpHome(tester, viewport: const Size(390, 844));
 
