@@ -5,7 +5,7 @@ Date: 2026-12-25
 ## Repository release gates
 
 - [x] `flutter analyze` clean.
-- [x] `flutter test` green (185 tests covering domain, persistence, flows, reminders, accessibility, platform configuration).
+- [x] `flutter test` green (234 tests covering domain, persistence, flows, reminders, accessibility, platform configuration).
 - [x] CI matrix green on `milestone-1` (Build web, Build Android, Analyze and test, Build macOS and iOS, Build Windows, Build Linux). Web and Android were split into separate jobs after the combined job hit runner disk limits when adding the release AAB build; the GitHub Actions billing/spending-limit block was resolved and the rerun passed all six jobs.
 - [x] Release web build succeeds with local CanvasKit and bundled Roboto (`flutter build web --release --no-web-resources-cdn`) and includes SPA fallback (`web/_redirects`). Browser network check confirmed all requests are same-origin to `subs-list.pages.dev` (no gstatic/CDN requests).
 - [x] macOS release build succeeds; real notification gateway integration smoke test passes.
